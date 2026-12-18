@@ -142,14 +142,27 @@ export default function App() {
   }, [settings, media.status, isVideo, paused, render]);
 
   useEffect(() => {
+    const video = sourceRef.current;
     if (media.status !== "ready" || !isVideo || paused || exporting) return;
-    let id = 0;
-    const loop = () => {
-      render();
+    if (!(video instanceof HTMLVideoElement)) return;
+
+    if (!("requestVideoFrameCallback" in video)) {
+      let id = 0;
+      const loop = () => {
+        render();
+        id = requestAnimationFrame(loop);
+      };
       id = requestAnimationFrame(loop);
+      return () => cancelAnimationFrame(id);
+    }
+
+    let handle = 0;
+    const onFrame = () => {
+      render();
+      handle = video.requestVideoFrameCallback(onFrame);
     };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
+    handle = video.requestVideoFrameCallback(onFrame);
+    return () => video.cancelVideoFrameCallback(handle);
   }, [media.status, isVideo, paused, exporting, render]);
 
   useEffect(() => {

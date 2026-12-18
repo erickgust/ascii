@@ -49,6 +49,7 @@ function prepareDownscale(ctx: CanvasRenderingContext2D, w: number, h: number): 
 export class AsciiEngine {
   private matcher = new ShapeMatcher();
   private tmp = document.createElement("canvas");
+  private lumBuffer = new Float32Array(0);
 
   async ready(): Promise<void> {
     await document.fonts.load(`700 ${CELL_H}px ${FONT_FAMILY}`);
@@ -65,8 +66,8 @@ export class AsciiEngine {
   }
 
   private sample(src: Source, w: number, h: number): Uint8ClampedArray | null {
-    this.tmp.width = w;
-    this.tmp.height = h;
+    if (this.tmp.width !== w) this.tmp.width = w;
+    if (this.tmp.height !== h) this.tmp.height = h;
     const ctx = this.tmp.getContext("2d", { willReadFrequently: true });
     if (!ctx) return null;
     try {
@@ -129,7 +130,9 @@ export class AsciiEngine {
     if (!px) return null;
 
     const adj = lumAdjust(cfg);
-    const lum = new Float32Array(bigW * bigH);
+    const pixelCount = bigW * bigH;
+    if (this.lumBuffer.length < pixelCount) this.lumBuffer = new Float32Array(pixelCount);
+    const lum = this.lumBuffer.subarray(0, pixelCount);
     for (let i = 0, p = 0; i < lum.length; i++, p += 4) lum[i] = adj(px[p], px[p + 1], px[p + 2]);
     if (cfg.tone !== "none") applyTone(lum, bigW, bigH, cfg.tone);
 
