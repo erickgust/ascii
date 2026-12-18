@@ -19,6 +19,8 @@ import {
   type Source,
 } from "./types";
 
+const MAX_CELLS = 90000;
+
 const EDGE_GLYPHS = ["—", "\\", "|", "/"];
 
 export function sourceSize(src: Source): [number, number] {
@@ -47,8 +49,11 @@ export class AsciiEngine {
   convert(src: Source, cfg: AsciiSettings): AsciiResult | null {
     const [sw, sh] = sourceSize(src);
     if (!sw || !sh) return null;
-    const cols = Math.max(8, Math.min(400, cfg.columns | 0));
-    const rows = Math.max(2, Math.round(cols * (sh / sw) * (CELL_W / CELL_H)));
+    const aspect = (sh / sw) * (CELL_W / CELL_H);
+    let cols = Math.max(8, Math.min(400, cfg.columns | 0));
+    if (cols * cols * aspect > MAX_CELLS)
+      cols = Math.max(8, Math.floor(Math.sqrt(MAX_CELLS / aspect)));
+    const rows = Math.max(2, Math.round(cols * aspect));
     return cfg.method === "shape"
       ? this.convertShape(src, cols, rows, cfg)
       : this.convertLightness(src, cols, rows, cfg);
@@ -80,7 +85,8 @@ export class AsciiEngine {
     const ramp = CHARSETS[cfg.charset];
     const adj = lumAdjust(cfg);
     const lum = new Float32Array(cols * rows);
-    for (let i = 0, p = 0; i < lum.length; i++, p += 4) lum[i] = adj(px[p], px[p + 1], px[p + 2]);
+    for (let i = 0, p = 0; i < lum.length; i++, p += 4)
+      lum[i] = 1 - adj(px[p], px[p + 1], px[p + 2]);
     if (cfg.tone !== "none") applyTone(lum, cols, rows, cfg.tone);
     const idx = ditherIndices(lum, cols, rows, ramp.length, cfg.dither);
 
