@@ -29,6 +29,15 @@ export function sourceSize(src: Source): [number, number] {
     : [src.naturalWidth, src.naturalHeight];
 }
 
+export function gridSize(sw: number, sh: number, columns: number): { cols: number; rows: number } {
+  const aspect = (sh / sw) * (CELL_W / CELL_H);
+  let cols = Math.max(8, Math.min(400, columns | 0));
+  if (cols * cols * aspect > MAX_CELLS)
+    cols = Math.max(8, Math.floor(Math.sqrt(MAX_CELLS / aspect)));
+  const rows = Math.max(2, Math.round(cols * aspect));
+  return { cols, rows };
+}
+
 function prepareDownscale(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
@@ -49,11 +58,7 @@ export class AsciiEngine {
   convert(src: Source, cfg: AsciiSettings): AsciiResult | null {
     const [sw, sh] = sourceSize(src);
     if (!sw || !sh) return null;
-    const aspect = (sh / sw) * (CELL_W / CELL_H);
-    let cols = Math.max(8, Math.min(400, cfg.columns | 0));
-    if (cols * cols * aspect > MAX_CELLS)
-      cols = Math.max(8, Math.floor(Math.sqrt(MAX_CELLS / aspect)));
-    const rows = Math.max(2, Math.round(cols * aspect));
+    const { cols, rows } = gridSize(sw, sh, cfg.columns);
     return cfg.method === "shape"
       ? this.convertShape(src, cols, rows, cfg)
       : this.convertLightness(src, cols, rows, cfg);
