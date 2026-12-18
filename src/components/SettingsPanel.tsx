@@ -39,6 +39,7 @@ const COLOR_MODES: Option<ColorMode>[] = [
 export interface ExportProgress {
   done: number;
   total: number;
+  fps: number;
 }
 
 export function SettingsPanel({
@@ -231,14 +232,14 @@ export function SettingsPanel({
               <Progress.Indicator className="h-full bg-progress" />
             </Progress.Track>
             <div className="mt-1.5 text-[9.5px] tracking-[0.06em] text-muted-5">
-              frame {progress.done} / {progress.total}
+              frame {progress.done} / {progress.total} · {Number(progress.fps.toFixed(1))} fps
             </div>
           </Progress.Root>
         )}
 
         <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-6">
           {isVideo
-            ? "Video exports one .txt per frame, bundled into a .zip at the selected frame rate."
+            ? "Video exports one .txt per frame, bundled into a .zip. Up to 600 frames: longer clips use a lower frame rate."
             : "Image exports the ASCII grid as a single .txt file."}
         </p>
       </Section>

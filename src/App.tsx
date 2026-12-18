@@ -15,6 +15,8 @@ interface Media {
   meta: string;
 }
 
+const MAX_EXPORT_FRAMES = 600;
+
 const CROP_KEY = { top: "cropT", bottom: "cropB", left: "cropL", right: "cropR" } as const;
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
 
@@ -284,15 +286,15 @@ export default function App() {
     const wasPaused = paused;
     v.pause();
     setPaused(true);
-    const fps = settingsRef.current.fps;
-    const total = Math.min(Math.max(1, Math.ceil(v.duration * fps)), 600);
-    setProgress({ done: 0, total });
+    const fps = Math.min(settingsRef.current.fps, MAX_EXPORT_FRAMES / v.duration);
+    const total = Math.min(Math.max(1, Math.ceil(v.duration * fps)), MAX_EXPORT_FRAMES);
+    setProgress({ done: 0, total, fps });
     try {
       const files: Record<string, Uint8Array> = {};
       for (let i = 0; i < total; i++) {
         await seekTo(v, Math.min(v.duration - 0.001, i / fps));
         files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(frameText(v));
-        setProgress({ done: i + 1, total });
+        setProgress({ done: i + 1, total, fps });
         if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
       }
       download(
