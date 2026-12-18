@@ -1,0 +1,48 @@
+import type { DitherMode } from "./dither";
+import type { ToneMode } from "./tone";
+
+export type Method = "shape" | "lightness";
+
+export type CharsetName = "STANDARD" | "DETAILED" | "BLOCKS" | "DOTS" | "MINIMAL" | "BINARY";
+
+export type Source = HTMLImageElement | HTMLVideoElement;
+
+export interface AsciiSettings {
+  columns: number;
+  method: Method;
+  edgeContrast: number;
+  brightness: number;
+  contrast: number;
+  gamma: number;
+  charset: CharsetName;
+  invert: boolean;
+  sampleColor: boolean;
+  tone: ToneMode;
+  dither: DitherMode;
+  edgeGlyphs: boolean;
+  edgeThreshold: number;
+}
+
+export interface AsciiResult {
+  chars: string[][];
+  colors: string[][] | null;
+  text: string;
+  cols: number;
+  rows: number;
+}
+
+export interface CropFractions {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+export const CHARSETS: Record<CharsetName, string> = {
+  STANDARD: "@%#*+=-:. ",
+  DETAILED: "@#BWM8&$0OQLCJUYXzcvunxrjft|()1[]?-_+~<>i!lI;:,. ",
+  BLOCKS: "█▓▒░ ",
+  DOTS: "●•:. ",
+  MINIMAL: "#=:. ",
+  BINARY: "10",
+};

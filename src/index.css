@@ -1,1 +1,86 @@
 @import "tailwindcss";
+
+@theme {
+  --color-bg: #2424e6;
+  --color-panel: #1c1ccc;
+  --color-scroll: #1616bb;
+  --color-ink: #eaf2fc;
+  --color-ink-2: #cfe0f5;
+  --color-ink-3: #dceaf9;
+  --color-ink-4: #bcd5f0;
+  --color-accent: #7cd4ff;
+  --color-accent-slash: #7cc4ff;
+  --color-amber: #ffd27a;
+  --color-progress: #bfe3ff;
+  --color-muted-1: #9fbbdc;
+  --color-muted-2: #8fb0d6;
+  --color-muted-3: #7d9cc0;
+  --color-muted-4: #6f93bd;
+  --color-muted-5: #5b82ad;
+  --color-muted-6: #4f73a0;
+  --color-muted-7: #42648c;
+  --color-muted-8: #3f5f86;
+  --color-hairline: rgb(255 255 255 / 0.13);
+  --color-divider: rgb(255 255 255 / 0.1);
+  --color-crop-mask: rgb(14 14 42 / 0.66);
+
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background: var(--color-bg);
+}
+
+::selection {
+  background: var(--color-progress);
+  color: var(--color-bg);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-scroll);
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.18);
+  border: 2px solid var(--color-scroll);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(170 205 255 / 0.32);
+}
+
+input[type="color"] {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type="color"]::-webkit-color-swatch {
+  border: 1px solid rgb(255 255 255 / 0.35);
+}
+input[type="color"]::-moz-color-swatch {
+  border: 1px solid rgb(255 255 255 / 0.35);
+}
+
+.blueprint-grid {
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.08) 1px, transparent 1px);
+  background-size:
+    104px 104px,
+    104px 104px,
+    26px 26px,
+    26px 26px;
+}

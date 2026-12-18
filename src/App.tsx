@@ -1,9 +1,375 @@
-function App() {
-  return (
-    <main className="grid min-h-screen place-items-center bg-neutral-950 font-mono text-neutral-100">
-      <h1 className="text-4xl font-bold">ascii</h1>
-    </main>
-  );
+import { strToU8, zipSync } from "fflate";
+import { type PointerEvent, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { type DropHandlers, InputPanel } from "./components/InputPanel";
+import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
+import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
+import { AsciiEngine, cropText, drawAscii } from "./engine/engine";
+import type { AsciiResult, Source } from "./engine/types";
+import type { Status } from "./status";
+import { DEFAULTS, type Settings, engineSettings, inkColor, settingsReducer } from "./settings";
+
+interface Media {
+  status: Status;
+  type: "image" | "video" | null;
+  name: string;
+  meta: string;
 }
 
-export default App;
+const CROP_KEY = { top: "cropT", bottom: "cropB", left: "cropL", right: "cropR" } as const;
+const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
+
+function cropOf(s: Settings): Crop {
+  return { top: s.cropT, bottom: s.cropB, left: s.cropL, right: s.cropR };
+}
+
+function fmtBytes(b: number): string {
+  if (b < 1024) return `${b} B`;
+  if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / 1048576).toFixed(1)} MB`;
+}
+
+function fmtTime(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function baseName(name: string): string {
+  return name.replace(/\.[^.]+$/, "") || "ascii";
+}
+
+function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      v.removeEventListener("seeked", onSeeked);
+      v.removeEventListener("error", onError);
+    };
+    const onSeeked = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("video seek failed"));
+    };
+    v.addEventListener("seeked", onSeeked);
+    v.addEventListener("error", onError);
+    v.currentTime = t;
+  });
+}
+
+export default function App() {
+  const [settings, dispatch] = useReducer(settingsReducer, DEFAULTS);
+  const [media, setMedia] = useState<Media>({ status: "standby", type: null, name: "", meta: "" });
+  const [paused, setPaused] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [progress, setProgress] = useState<ExportProgress | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [grid, setGrid] = useState({ cols: 0, rows: 0 });
+  const [engine] = useState(() => new AsciiEngine());
+
+  const settingsRef = useRef(settings);
+  const sourceRef = useRef<Source | null>(null);
+  const urlRef = useRef<string | null>(null);
+  const lastRef = useRef<AsciiResult | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const centerRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  const set = (patch: Partial<Settings>) => dispatch({ type: "set", patch });
+  const exporting = progress !== null;
+  const isVideo = media.type === "video";
+
+  const layout = useCallback(() => {
+    const cv = canvasRef.current;
+    const cont = centerRef.current;
+    if (!cv || !cont || !lastRef.current) return;
+    const fit = Math.min(
+      (cont.clientWidth * 0.9) / cv.width,
+      (cont.clientHeight * 0.82) / cv.height,
+    );
+    cv.style.width = `${(cv.width * fit * settingsRef.current.zoom) / 100}px`;
+    cv.style.height = "auto";
+  }, []);
+
+  const render = useCallback((): AsciiResult | null => {
+    const src = sourceRef.current;
+    const cv = canvasRef.current;
+    if (!src || !cv) return null;
+    const s = settingsRef.current;
+    const out = engine.convert(src, engineSettings(s));
+    if (!out) return null;
+    lastRef.current = out;
+    drawAscii(cv, out, inkColor(s), s.bgColor);
+    layout();
+    setGrid((g) =>
+      g.cols === out.cols && g.rows === out.rows ? g : { cols: out.cols, rows: out.rows },
+    );
+    return out;
+  }, [engine, layout]);
+
+  const currentText = (): string => {
+    const out = render();
+    return out ? cropText(out, cropOf(settingsRef.current)) : "";
+  };
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    if (media.status !== "ready" || (isVideo && !paused)) return;
+    const id = requestAnimationFrame(() => render());
+    return () => cancelAnimationFrame(id);
+  }, [settings, media.status, isVideo, paused, render]);
+
+  useEffect(() => {
+    if (media.status !== "ready" || !isVideo || paused || exporting) return;
+    let id = 0;
+    const loop = () => {
+      render();
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(id);
+  }, [media.status, isVideo, paused, exporting, render]);
+
+  useEffect(() => {
+    void engine.ready().then(() => {
+      if (sourceRef.current) render();
+    });
+  }, [engine, render]);
+
+  useEffect(() => {
+    window.addEventListener("resize", layout);
+    return () => window.removeEventListener("resize", layout);
+  }, [layout]);
+
+  useEffect(
+    () => () => {
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    },
+    [],
+  );
+
+  const loadFile = (file: File) => {
+    if (exporting) return;
+    set({ cropT: 0, cropB: 0, cropL: 0, cropR: 0 });
+    if (sourceRef.current instanceof HTMLVideoElement) sourceRef.current.pause();
+    sourceRef.current = null;
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    const url = URL.createObjectURL(file);
+    urlRef.current = url;
+    setMedia({ status: "loading", type: null, name: file.name, meta: "decoding…" });
+
+    const fail = () => {
+      if (urlRef.current === url)
+        setMedia((m) => ({ ...m, status: "standby", meta: "decode failed" }));
+    };
+
+    if (file.type.startsWith("video")) {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.crossOrigin = "anonymous";
+      v.onloadeddata = () => {
+        if (urlRef.current !== url) return;
+        sourceRef.current = v;
+        setPaused(false);
+        setMedia({
+          status: "ready",
+          type: "video",
+          name: file.name,
+          meta: `${v.videoWidth} × ${v.videoHeight} · ${fmtTime(v.duration)} · VIDEO ${fmtBytes(file.size)}`,
+        });
+        v.play().catch(() => setPaused(true));
+      };
+      v.onerror = fail;
+      v.src = url;
+    } else {
+      const img = new Image();
+      img.onload = () => {
+        if (urlRef.current !== url) return;
+        sourceRef.current = img;
+        setMedia({
+          status: "ready",
+          type: "image",
+          name: file.name,
+          meta: `${img.naturalWidth} × ${img.naturalHeight} · IMAGE · ${fmtBytes(file.size)}`,
+        });
+      };
+      img.onerror = fail;
+      img.src = url;
+    }
+  };
+
+  const drop: DropHandlers = {
+    onDragOver: (e) => {
+      e.preventDefault();
+      setDragOver(true);
+    },
+    onDragLeave: (e) => {
+      e.preventDefault();
+      setDragOver(false);
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      setDragOver(false);
+      const f = e.dataTransfer.files[0];
+      if (f) loadFile(f);
+    },
+  };
+
+  const playPause = () => {
+    const v = sourceRef.current;
+    if (!(v instanceof HTMLVideoElement)) return;
+    if (paused) {
+      void v.play();
+      setPaused(false);
+    } else {
+      v.pause();
+      setPaused(true);
+    }
+  };
+
+  const setCrop = (side: CropSide, f: number) => {
+    const s = settingsRef.current;
+    const value = Math.max(0, Math.min(0.95 - s[CROP_KEY[OPPOSITE[side]]], f));
+    set({ [CROP_KEY[side]]: value } as Partial<Settings>);
+  };
+
+  const startCrop = (side: CropSide, e: PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const stage = stageRef.current;
+    if (!stage) return;
+    const move = (ev: globalThis.PointerEvent) => {
+      const r = stage.getBoundingClientRect();
+      const f = {
+        top: (ev.clientY - r.top) / r.height,
+        bottom: (r.bottom - ev.clientY) / r.height,
+        left: (ev.clientX - r.left) / r.width,
+        right: (r.right - ev.clientX) / r.width,
+      }[side];
+      setCrop(side, f);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const exportZip = async (v: HTMLVideoElement) => {
+    const wasPaused = paused;
+    v.pause();
+    setPaused(true);
+    const fps = settingsRef.current.fps;
+    const total = Math.min(Math.max(1, Math.ceil(v.duration * fps)), 600);
+    setProgress({ done: 0, total });
+    try {
+      const files: Record<string, Uint8Array> = {};
+      for (let i = 0; i < total; i++) {
+        await seekTo(v, Math.min(v.duration - 0.001, i / fps));
+        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(currentText());
+        setProgress({ done: i + 1, total });
+        if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
+      }
+      download(
+        new Blob([zipSync(files)], { type: "application/zip" }),
+        `${baseName(media.name)}_ascii.zip`,
+      );
+    } finally {
+      setProgress(null);
+      if (!wasPaused) {
+        void v.play();
+        setPaused(false);
+      }
+    }
+  };
+
+  const exportPrimary = () => {
+    if (media.status !== "ready" || exporting) return;
+    const src = sourceRef.current;
+    if (src instanceof HTMLVideoElement) exportZip(src).catch(() => {});
+    else download(new Blob([currentText()], { type: "text/plain" }), `${baseName(media.name)}.txt`);
+  };
+
+  const copy = () => {
+    if (media.status !== "ready") return;
+    navigator.clipboard
+      .writeText(currentText())
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1400);
+      })
+      .catch(() => {});
+  };
+
+  const crop = cropOf(settings);
+  const cropCols = Math.max(
+    1,
+    grid.cols - Math.round(crop.left * grid.cols) - Math.round(crop.right * grid.cols),
+  );
+  const cropRows = Math.max(
+    1,
+    grid.rows - Math.round(crop.top * grid.rows) - Math.round(crop.bottom * grid.rows),
+  );
+  const gridLabel =
+    media.status === "ready"
+      ? `${settings.method === "shape" ? "SHAPE" : "RAMP"} ${cropCols}×${cropRows}`
+      : "CANVAS2D";
+
+  return (
+    <div className="flex h-screen w-full overflow-hidden bg-bg font-mono text-ink">
+      <InputPanel
+        status={media.status}
+        fileName={media.name}
+        fileMeta={media.meta}
+        isVideo={isVideo}
+        paused={paused}
+        dragOver={dragOver}
+        drop={drop}
+        onFile={loadFile}
+        onPlayPause={playPause}
+      />
+      <PreviewStage
+        status={media.status}
+        gridLabel={gridLabel}
+        centerRef={centerRef}
+        stageRef={stageRef}
+        canvasRef={canvasRef}
+        crop={crop}
+        zoom={settings.zoom}
+        drop={drop}
+        onCropStart={startCrop}
+        onCropNudge={(side, delta) => setCrop(side, crop[side] + delta)}
+        onResetCrop={() => set({ cropT: 0, cropB: 0, cropL: 0, cropR: 0 })}
+        onZoom={(zoom) => set({ zoom })}
+      />
+      <SettingsPanel
+        settings={settings}
+        set={set}
+        onReset={() => dispatch({ type: "reset" })}
+        ready={media.status === "ready"}
+        isVideo={isVideo}
+        copied={copied}
+        progress={progress}
+        onExport={exportPrimary}
+        onCopy={copy}
+      />
+    </div>
+  );
+}
