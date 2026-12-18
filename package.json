@@ -8,6 +8,7 @@
     "build": "tsc -b && vp build",
     "preview": "vp preview",
     "check": "vp check",
+    "test": "vp test run",
     "fmt": "vp fmt",
     "lint": "vp lint",
     "prepare": "lefthook install"

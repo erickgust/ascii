@@ -42,7 +42,7 @@ export class AsciiEngine {
   private tmp = document.createElement("canvas");
 
   async ready(): Promise<void> {
-    await document.fonts.ready;
+    await document.fonts.load(`700 ${CELL_H}px ${FONT_FAMILY}`);
     this.matcher.build();
   }
 
@@ -117,7 +117,7 @@ export class AsciiEngine {
     rows: number,
     cfg: AsciiSettings,
   ): AsciiResult | null {
-    if (!this.matcher.ready) this.matcher.build();
+    if (!this.matcher.ready) return null;
     const bigW = cols * CELL_W;
     const bigH = rows * CELL_H;
     const px = this.sample(src, bigW, bigH);
