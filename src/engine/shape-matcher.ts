@@ -39,6 +39,7 @@ export const AFFECTING_EXTERNAL_INDICES: ReadonlyArray<number[]> = [
 export const FONT_FAMILY = "'JetBrains Mono', monospace";
 export const CELL_W = 9;
 export const CELL_H = 15;
+export const MATCH_CACHE_LIMIT = 1 << 18;
 const RADIUS = 3.1;
 
 function circleKernel(nx: number, ny: number, clipToCell: boolean): Kernel {
@@ -144,6 +145,7 @@ export class ShapeMatcher {
         best = ch;
       }
     }
+    if (this.cache.size >= MATCH_CACHE_LIMIT) this.cache.clear();
     this.cache.set(key, best);
     return best;
   }
