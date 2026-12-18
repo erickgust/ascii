@@ -50,6 +50,7 @@ export function SettingsPanel({
   isVideo,
   copied,
   progress,
+  notice,
   onExport,
   onCopy,
 }: {
@@ -60,6 +61,7 @@ export function SettingsPanel({
   isVideo: boolean;
   copied: boolean;
   progress: ExportProgress | null;
+  notice: string | null;
   onExport: () => void;
   onCopy: () => void;
 }) {
@@ -237,6 +239,11 @@ export function SettingsPanel({
           </Progress.Root>
         )}
 
+        {notice && (
+          <p role="alert" className="mt-3.5 text-[10px] leading-[1.6] tracking-[0.05em] text-amber">
+            {notice}
+          </p>
+        )}
         <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-6">
           {isVideo
             ? "Video exports one .txt per frame, bundled into a .zip. Up to 600 frames: longer clips use a lower frame rate."

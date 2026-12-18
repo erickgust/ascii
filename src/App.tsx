@@ -4,6 +4,7 @@ import { type DropHandlers, InputPanel } from "./components/InputPanel";
 import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
 import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
 import { AsciiEngine, cropText, drawAscii } from "./engine/engine";
+import { planExport } from "./exportPlan";
 import type { AsciiResult, Source } from "./engine/types";
 import type { Status } from "./status";
 import { DEFAULTS, type Settings, engineSettings, inkColor, settingsReducer } from "./settings";
@@ -14,8 +15,6 @@ interface Media {
   name: string;
   meta: string;
 }
-
-const MAX_EXPORT_FRAMES = 600;
 
 const CROP_KEY = { top: "cropT", bottom: "cropB", left: "cropL", right: "cropR" } as const;
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
@@ -52,7 +51,12 @@ function download(blob: Blob, name: string): void {
 
 function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("The video stopped responding while exporting."));
+    }, 10000);
     const cleanup = () => {
+      clearTimeout(timer);
       v.removeEventListener("seeked", onSeeked);
       v.removeEventListener("error", onError);
     };
@@ -69,6 +73,8 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
     v.currentTime = t;
   });
 }
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 export default function App() {
   const [settings, dispatch] = useReducer(settingsReducer, DEFAULTS);
@@ -88,6 +94,7 @@ export default function App() {
   const centerRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
+  const [notice, setNotice] = useState<string | null>(null);
   const set = (patch: Partial<Settings>) => dispatch({ type: "set", patch });
   const exporting = progress !== null;
   const isVideo = media.type === "video";
@@ -125,8 +132,7 @@ export default function App() {
     return out ? cropText(out, cropOf(settingsRef.current)) : "";
   };
 
-  const frameText = (src: Source): string => {
-    const s = settingsRef.current;
+  const frameText = (src: Source, s: Settings): string => {
     const out = engine.convert(src, engineSettings(s));
     return out ? cropText(out, cropOf(s)) : "";
   };
@@ -185,6 +191,7 @@ export default function App() {
 
   const loadFile = (file: File) => {
     if (exporting) return;
+    setNotice(null);
     set({ cropT: 0, cropB: 0, cropL: 0, cropR: 0 });
     if (sourceRef.current instanceof HTMLVideoElement) sourceRef.current.pause();
     sourceRef.current = null;
@@ -253,6 +260,7 @@ export default function App() {
   };
 
   const playPause = () => {
+    if (exporting) return;
     const v = sourceRef.current;
     if (!(v instanceof HTMLVideoElement)) return;
     if (paused) {
@@ -296,17 +304,17 @@ export default function App() {
   };
 
   const exportZip = async (v: HTMLVideoElement) => {
+    const snapshot = settingsRef.current;
+    const { fps, total } = planExport(v.duration, snapshot.fps);
     const wasPaused = paused;
     v.pause();
     setPaused(true);
-    const fps = Math.min(settingsRef.current.fps, MAX_EXPORT_FRAMES / v.duration);
-    const total = Math.min(Math.max(1, Math.ceil(v.duration * fps)), MAX_EXPORT_FRAMES);
     setProgress({ done: 0, total, fps });
     try {
       const files: Record<string, Uint8Array> = {};
       for (let i = 0; i < total; i++) {
         await seekTo(v, Math.min(v.duration - 0.001, i / fps));
-        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(frameText(v));
+        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(frameText(v, snapshot));
         setProgress({ done: i + 1, total, fps });
         if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
       }
@@ -325,20 +333,22 @@ export default function App() {
 
   const exportPrimary = () => {
     if (media.status !== "ready" || exporting) return;
+    setNotice(null);
     const src = sourceRef.current;
-    if (src instanceof HTMLVideoElement) exportZip(src).catch(() => {});
+    if (src instanceof HTMLVideoElement) exportZip(src).catch((e) => setNotice(messageOf(e)));
     else download(new Blob([currentText()], { type: "text/plain" }), `${baseName(media.name)}.txt`);
   };
 
   const copy = () => {
     if (media.status !== "ready") return;
+    setNotice(null);
     navigator.clipboard
       .writeText(currentText())
       .then(() => {
         setCopied(true);
         setTimeout(() => setCopied(false), 1400);
       })
-      .catch(() => {});
+      .catch(() => setNotice("Clipboard access was denied."));
   };
 
   const crop = cropOf(settings);
@@ -390,6 +400,7 @@ export default function App() {
         isVideo={isVideo}
         copied={copied}
         progress={progress}
+        notice={notice}
         onExport={exportPrimary}
         onCopy={copy}
       />
