@@ -53,7 +53,7 @@ function CropHandle({
         onNudge(side, delta);
       }}
       style={position}
-      className={`pointer-events-auto absolute flex items-center justify-center focus-visible:outline-1 focus-visible:outline-accent ${
+      className={`pointer-events-auto absolute flex touch-none items-center justify-center focus-visible:outline-1 focus-visible:outline-accent ${
         vertical ? "w-5 cursor-ew-resize" : "h-5 cursor-ns-resize"
       }`}
     >

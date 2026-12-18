@@ -58,15 +58,27 @@ export function settingsReducer(s: Settings, a: SettingsAction): Settings {
   return a.type === "reset" ? DEFAULTS : { ...s, ...a.patch };
 }
 
-const FIXED_INK: Partial<Record<ColorMode, string>> = {
-  cyan: "#7cd4ff",
-  green: "#3dff7a",
-  amber: "#ffd27a",
+const FIXED_INK_TOKEN: Partial<Record<ColorMode, string>> = {
+  cyan: "--color-accent",
+  green: "--color-phosphor",
+  amber: "--color-amber",
 };
+
+const resolvedInk = new Map<string, string>();
+
+function themeColor(token: string): string {
+  let value = resolvedInk.get(token);
+  if (value === undefined) {
+    value = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+    resolvedInk.set(token, value);
+  }
+  return value;
+}
 
 export function inkColor(s: Settings): string | null {
   if (s.colorMode === "original") return null;
-  return FIXED_INK[s.colorMode] ?? s.fgColor;
+  const token = FIXED_INK_TOKEN[s.colorMode];
+  return token ? themeColor(token) : s.fgColor;
 }
 
 export function engineSettings(s: Settings): AsciiSettings {

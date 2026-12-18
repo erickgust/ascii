@@ -119,8 +119,14 @@ export default function App() {
   }, [engine, layout]);
 
   const currentText = (): string => {
-    const out = render();
+    const out = lastRef.current ?? render();
     return out ? cropText(out, cropOf(settingsRef.current)) : "";
+  };
+
+  const frameText = (src: Source): string => {
+    const s = settingsRef.current;
+    const out = engine.convert(src, engineSettings(s));
+    return out ? cropText(out, cropOf(s)) : "";
   };
 
   useEffect(() => {
@@ -264,12 +270,14 @@ export default function App() {
       }[side];
       setCrop(side, f);
     };
-    const up = () => {
+    const end = () => {
       window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
     };
     window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
 
   const exportZip = async (v: HTMLVideoElement) => {
@@ -283,7 +291,7 @@ export default function App() {
       const files: Record<string, Uint8Array> = {};
       for (let i = 0; i < total; i++) {
         await seekTo(v, Math.min(v.duration - 0.001, i / fps));
-        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(currentText());
+        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(frameText(v));
         setProgress({ done: i + 1, total });
         if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
       }
