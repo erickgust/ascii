@@ -172,9 +172,12 @@ export default function App() {
   }, [media.status, isVideo, paused, exporting, render]);
 
   useEffect(() => {
-    void engine.ready().then(() => {
-      if (sourceRef.current) render();
-    });
+    engine
+      .ready()
+      .then(() => {
+        if (sourceRef.current) render();
+      })
+      .catch((e) => console.error(e));
   }, [engine, render]);
 
   useEffect(() => {

@@ -52,7 +52,8 @@ export class AsciiEngine {
   private lumBuffer = new Float32Array(0);
 
   async ready(): Promise<void> {
-    await document.fonts.load(`700 ${CELL_H}px ${FONT_FAMILY}`);
+    const faces = await document.fonts.load(`700 ${CELL_H}px ${FONT_FAMILY}`);
+    if (faces.length === 0) throw new Error(`Font not available: ${FONT_FAMILY}`);
     this.matcher.build();
   }
 
