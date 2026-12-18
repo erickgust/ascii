@@ -18,6 +18,9 @@ interface Media {
 
 const CROP_KEY = { top: "cropT", bottom: "cropB", left: "cropL", right: "cropR" } as const;
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
+const NO_OUTPUT = "The ASCII output isn't ready yet. Try again, or switch Method to Lightness.";
+const FONT_FAILED =
+  "The ASCII font failed to load, so Shape mode cannot render. Switch Method to Lightness or reload the page.";
 
 function cropOf(s: Settings): Crop {
   return { top: s.cropT, bottom: s.cropB, left: s.cropL, right: s.cropR };
@@ -95,6 +98,7 @@ export default function App() {
   const stageRef = useRef<HTMLDivElement>(null);
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [engineError, setEngineError] = useState<string | null>(null);
   const set = (patch: Partial<Settings>) => dispatch({ type: "set", patch });
   const exporting = progress !== null;
   const isVideo = media.type === "video";
@@ -177,7 +181,10 @@ export default function App() {
       .then(() => {
         if (sourceRef.current) render();
       })
-      .catch((e) => console.error(e));
+      .catch((e) => {
+        console.error(e);
+        setEngineError(FONT_FAILED);
+      });
   }, [engine, render]);
 
   useEffect(() => {
@@ -198,14 +205,18 @@ export default function App() {
     set({ cropT: 0, cropB: 0, cropL: 0, cropR: 0 });
     if (sourceRef.current instanceof HTMLVideoElement) sourceRef.current.pause();
     sourceRef.current = null;
+    lastRef.current = null;
+    const cv = canvasRef.current;
+    cv?.getContext("2d")?.clearRect(0, 0, cv.width, cv.height);
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     const url = URL.createObjectURL(file);
     urlRef.current = url;
     setMedia({ status: "loading", type: null, name: file.name, meta: "decoding…" });
 
     const fail = () => {
-      if (urlRef.current === url)
-        setMedia((m) => ({ ...m, status: "standby", meta: "decode failed" }));
+      if (urlRef.current !== url) return;
+      setMedia((m) => ({ ...m, status: "standby", meta: "decode failed" }));
+      setNotice(`Could not open ${file.name}. Use an image or video your browser can play.`);
     };
 
     if (file.type.startsWith("video")) {
@@ -317,7 +328,9 @@ export default function App() {
       const files: Record<string, Uint8Array> = {};
       for (let i = 0; i < total; i++) {
         await seekTo(v, Math.min(v.duration - 0.001, i / fps));
-        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(frameText(v, snapshot));
+        const text = frameText(v, snapshot);
+        if (!text) throw new Error(NO_OUTPUT);
+        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(text);
         setProgress({ done: i + 1, total, fps });
         if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
       }
@@ -339,14 +352,23 @@ export default function App() {
     setNotice(null);
     const src = sourceRef.current;
     if (src instanceof HTMLVideoElement) exportZip(src).catch((e) => setNotice(messageOf(e)));
-    else download(new Blob([currentText()], { type: "text/plain" }), `${baseName(media.name)}.txt`);
+    else {
+      const text = currentText();
+      if (text) download(new Blob([text], { type: "text/plain" }), `${baseName(media.name)}.txt`);
+      else setNotice(NO_OUTPUT);
+    }
   };
 
   const copy = () => {
     if (media.status !== "ready") return;
     setNotice(null);
+    const text = currentText();
+    if (!text) {
+      setNotice(NO_OUTPUT);
+      return;
+    }
     navigator.clipboard
-      .writeText(currentText())
+      .writeText(text)
       .then(() => {
         setCopied(true);
         setTimeout(() => setCopied(false), 1400);
@@ -403,7 +425,7 @@ export default function App() {
         isVideo={isVideo}
         copied={copied}
         progress={progress}
-        notice={notice}
+        notice={notice ?? engineError}
         onExport={exportPrimary}
         onCopy={copy}
       />
