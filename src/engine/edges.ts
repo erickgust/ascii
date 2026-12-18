@@ -5,13 +5,13 @@ export interface GradientField {
 
 const SCHARR_X = [-3, 0, 3, -10, 0, 10, -3, 0, 3];
 const SCHARR_Y = [-3, -10, -3, 0, 0, 0, 3, 10, 3];
+const SCHARR_STEP = 16;
 
 const clampIdx = (v: number, n: number): number => (v < 0 ? 0 : v >= n ? n - 1 : v);
 
 export function gradientField(lum: Float32Array, w: number, h: number): GradientField {
   const mag = new Float32Array(w * h);
   const dir = new Float32Array(w * h);
-  let maxMag = 1e-6;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       let gx = 0;
@@ -27,12 +27,9 @@ export function gradientField(lum: Float32Array, w: number, h: number): Gradient
       }
       const m = Math.sqrt(gx * gx + gy * gy);
       const i = y * w + x;
-      mag[i] = m;
+      mag[i] = Math.min(1, m / SCHARR_STEP);
       dir[i] = Math.atan2(gy, gx);
-      if (m > maxMag) maxMag = m;
     }
   }
-  const inv = 1 / maxMag;
-  for (let i = 0; i < mag.length; i++) mag[i] *= inv;
   return { mag, dir };
 }
