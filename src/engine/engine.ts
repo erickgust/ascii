@@ -2,12 +2,11 @@ import { ditherIndices } from "./dither";
 import { gradientField } from "./edges";
 import { fillLum } from "./luminance";
 import {
-  AFFECTING_EXTERNAL_INDICES,
   CELL_H,
   CELL_W,
-  EXTERNAL_KERNELS,
+  cellVector,
   FONT_FAMILY,
-  INTERNAL_KERNELS,
+  kernelOffsets,
   ShapeMatcher,
 } from "./shape-matcher";
 import { applyTone } from "./tone";
@@ -142,6 +141,7 @@ export class AsciiEngine {
     const colors: string[][] | null = cfg.sampleColor ? new Array(rows) : null;
     const sv = new Array<number>(6);
     const ev = new Array<number>(10);
+    const offsets = kernelOffsets(bigW);
     let text = "";
 
     for (let gy = 0; gy < rows; gy++) {
@@ -151,33 +151,7 @@ export class AsciiEngine {
       for (let gx = 0; gx < cols; gx++) {
         const baseX = gx * CELL_W;
 
-        for (let k = 0; k < 6; k++) {
-          const ker = INTERNAL_KERNELS[k];
-          let sum = 0;
-          for (const [ox, oy] of ker) sum += lum[(baseY + oy) * bigW + baseX + ox];
-          sv[k] = sum / ker.length;
-        }
-
-        if (exp > 1.001) {
-          for (let k = 0; k < 10; k++) {
-            const ker = EXTERNAL_KERNELS[k];
-            let sum = 0;
-            for (const [ox, oy] of ker) {
-              const xx = Math.min(bigW - 1, Math.max(0, baseX + ox));
-              const yy = Math.min(bigH - 1, Math.max(0, baseY + oy));
-              sum += lum[yy * bigW + xx];
-            }
-            ev[k] = sum / ker.length;
-          }
-          for (let k = 0; k < 6; k++) {
-            let mx = sv[k];
-            for (const a of AFFECTING_EXTERNAL_INDICES[k]) if (ev[a] > mx) mx = ev[a];
-            if (mx > 0) sv[k] = Math.pow(sv[k] / mx, exp) * mx;
-          }
-          let mx = 0;
-          for (let k = 0; k < 6; k++) if (sv[k] > mx) mx = sv[k];
-          if (mx > 0) for (let k = 0; k < 6; k++) sv[k] = Math.pow(sv[k] / mx, exp) * mx;
-        }
+        cellVector(lum, bigW, bigH, offsets, baseX, baseY, exp, sv, ev);
 
         let ch = this.matcher.lookup(sv);
         const cell = gy * cols + gx;

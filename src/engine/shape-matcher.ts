@@ -69,6 +69,72 @@ function circleKernel(nx: number, ny: number, clipToCell: boolean): Kernel {
 export const INTERNAL_KERNELS: Kernel[] = POS.map(([x, y]) => circleKernel(x, y, true));
 export const EXTERNAL_KERNELS: Kernel[] = EXT_POS.map(([x, y]) => circleKernel(x, y, false));
 
+export interface KernelOffsets {
+  inner: Int32Array[];
+  outer: Int32Array[];
+}
+
+const OUTER_X = EXTERNAL_KERNELS.flat().map(([x]) => x);
+const OUTER_Y = EXTERNAL_KERNELS.flat().map(([, y]) => y);
+const OUTER_MIN_X = Math.min(0, ...OUTER_X);
+const OUTER_MAX_X = Math.max(0, ...OUTER_X);
+const OUTER_MIN_Y = Math.min(0, ...OUTER_Y);
+const OUTER_MAX_Y = Math.max(0, ...OUTER_Y);
+
+export function kernelOffsets(width: number): KernelOffsets {
+  const flat = (kernels: Kernel[]) =>
+    kernels.map((ker) => Int32Array.from(ker, ([ox, oy]) => oy * width + ox));
+  return { inner: flat(INTERNAL_KERNELS), outer: flat(EXTERNAL_KERNELS) };
+}
+
+export function cellVector(
+  lum: Float32Array,
+  width: number,
+  height: number,
+  offsets: KernelOffsets,
+  baseX: number,
+  baseY: number,
+  exp: number,
+  sv: number[],
+  ev: number[],
+): void {
+  const origin = baseY * width + baseX;
+  for (let k = 0; k < 6; k++) {
+    const off = offsets.inner[k];
+    let sum = 0;
+    for (let j = 0; j < off.length; j++) sum += lum[origin + off[j]];
+    sv[k] = sum / off.length;
+  }
+  if (exp <= 1.001) return;
+  const inside =
+    baseX + OUTER_MIN_X >= 0 &&
+    baseX + OUTER_MAX_X < width &&
+    baseY + OUTER_MIN_Y >= 0 &&
+    baseY + OUTER_MAX_Y < height;
+  for (let k = 0; k < 10; k++) {
+    let sum = 0;
+    if (inside) {
+      const off = offsets.outer[k];
+      for (let j = 0; j < off.length; j++) sum += lum[origin + off[j]];
+    } else {
+      for (const [ox, oy] of EXTERNAL_KERNELS[k]) {
+        const xx = Math.min(width - 1, Math.max(0, baseX + ox));
+        const yy = Math.min(height - 1, Math.max(0, baseY + oy));
+        sum += lum[yy * width + xx];
+      }
+    }
+    ev[k] = sum / EXTERNAL_KERNELS[k].length;
+  }
+  for (let k = 0; k < 6; k++) {
+    let mx = sv[k];
+    for (const a of AFFECTING_EXTERNAL_INDICES[k]) if (ev[a] > mx) mx = ev[a];
+    if (mx > 0) sv[k] = Math.pow(sv[k] / mx, exp) * mx;
+  }
+  let mx = 0;
+  for (let k = 0; k < 6; k++) if (sv[k] > mx) mx = sv[k];
+  if (mx > 0) for (let k = 0; k < 6; k++) sv[k] = Math.pow(sv[k] / mx, exp) * mx;
+}
+
 export class ShapeMatcher {
   private charVecs: CharVec[] = [];
   private cache = new Map<number, string>();
