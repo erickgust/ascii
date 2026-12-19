@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { lumAdjust } from "./luminance";
+import { fillLum, lumAdjust } from "./luminance";
 import type { AsciiSettings } from "./types";
 
 const settings = (overrides: Partial<AsciiSettings> = {}): AsciiSettings => ({
@@ -49,4 +49,35 @@ test("positive contrast pushes light up and dark down", () => {
   const boosted = lumAdjust(settings({ contrast: 50 }));
   expect(boosted(200, 200, 200)).toBeGreaterThan(flat(200, 200, 200));
   expect(boosted(60, 60, 60)).toBeLessThan(flat(60, 60, 60));
+});
+
+function pixels(): Uint8ClampedArray {
+  const px = new Uint8ClampedArray(4096 * 4);
+  let s = 12345;
+  for (let i = 0; i < px.length; i++) {
+    s = (s * 1103515245 + 12345) >>> 0;
+    px[i] = s >>> 24;
+  }
+  return px;
+}
+
+test.each([
+  [{}, false],
+  [{}, true],
+  [{ brightness: -10, contrast: 30, invert: true }, false],
+  [{ brightness: -10, contrast: 30, invert: true }, true],
+  [{ brightness: 20, contrast: -40, gamma: 1.5 }, false],
+  [{ gamma: 0.45, invert: true }, true],
+])("fillLum matches lumAdjust exactly for %o, flip %s", (overrides, flip) => {
+  const cfg = settings(overrides);
+  const px = pixels();
+  const adj = lumAdjust(cfg);
+  const expected = new Float32Array(4096);
+  for (let i = 0, p = 0; i < expected.length; i++, p += 4) {
+    const v = adj(px[p], px[p + 1], px[p + 2]);
+    expected[i] = flip ? 1 - v : v;
+  }
+  const out = new Float32Array(4096);
+  fillLum(px, out, cfg, flip);
+  expect(out).toEqual(expected);
 });

@@ -1,6 +1,6 @@
 import { ditherIndices } from "./dither";
 import { gradientField } from "./edges";
-import { lumAdjust } from "./luminance";
+import { fillLum } from "./luminance";
 import {
   AFFECTING_EXTERNAL_INDICES,
   CELL_H,
@@ -90,10 +90,8 @@ export class AsciiEngine {
     if (!px) return null;
 
     const ramp = CHARSETS[cfg.charset];
-    const adj = lumAdjust(cfg);
     const lum = new Float32Array(cols * rows);
-    for (let i = 0, p = 0; i < lum.length; i++, p += 4)
-      lum[i] = 1 - adj(px[p], px[p + 1], px[p + 2]);
+    fillLum(px, lum, cfg, true);
     if (cfg.tone !== "none") applyTone(lum, cols, rows, cfg.tone);
     const idx = ditherIndices(lum, cols, rows, ramp.length, cfg.dither);
 
@@ -130,11 +128,10 @@ export class AsciiEngine {
     const px = this.sample(src, bigW, bigH);
     if (!px) return null;
 
-    const adj = lumAdjust(cfg);
     const pixelCount = bigW * bigH;
     if (this.lumBuffer.length < pixelCount) this.lumBuffer = new Float32Array(pixelCount);
     const lum = this.lumBuffer.subarray(0, pixelCount);
-    for (let i = 0, p = 0; i < lum.length; i++, p += 4) lum[i] = adj(px[p], px[p + 1], px[p + 2]);
+    fillLum(px, lum, cfg, false);
     if (cfg.tone !== "none") applyTone(lum, bigW, bigH, cfg.tone);
 
     const edges = cfg.edgeGlyphs
