@@ -221,7 +221,7 @@ export function cropText(out: AsciiResult, crop: CropFractions): string {
 }
 
 export const GLYPH_SIZE = 12;
-const GLYPH_W = GLYPH_SIZE * 0.6;
+export const GLYPH_W = GLYPH_SIZE * 0.6;
 
 export function canvasSize(cols: number, rows: number): [number, number] {
   const evenWidth = Math.ceil(Math.round(cols * GLYPH_W) / 2) * 2;

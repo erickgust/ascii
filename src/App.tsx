@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { asciiHtml } from "./asciiHtml";
+import { asciiSvg } from "./asciiSvg";
 import { InputPanel } from "./components/InputPanel";
 import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
 import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
@@ -463,6 +464,16 @@ export default function App() {
     download(new Blob([html], { type: "text/html" }), `${baseName(media.name)}_ascii.html`);
   };
 
+  const exportSvg = async () => {
+    const current = currentFrame();
+    if (!current) return;
+    const name = `${baseName(media.name)}_ascii.svg`;
+    const { default: fontUrl } =
+      await import("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2?inline");
+    const svg = asciiSvg(current.frame, current.ink, current.bg, fontUrl);
+    download(new Blob([svg], { type: "image/svg+xml" }), name);
+  };
+
   const copy = () => {
     if (media.status !== "ready") return;
     setNotice(null);
@@ -532,6 +543,9 @@ export default function App() {
         onExportMp4={exportVideo}
         onExportPng={exportPng}
         onExportHtml={exportHtml}
+        onExportSvg={() => {
+          exportSvg().catch(reportExportError);
+        }}
         onCancelExport={() => {
           cancelRef.current = true;
         }}

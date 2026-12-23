@@ -1,29 +1,15 @@
 import { GLYPH_SIZE } from "./engine/engine";
 import { FONT_FAMILY } from "./engine/shape-matcher";
 import type { AsciiResult } from "./engine/types";
-
-function escapeHtml(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-}
+import { colorRuns, escapeMarkup } from "./markup";
 
 function coloredRow(chars: string[], colors: string[]): string {
-  let html = "";
-  let run = "";
-  let runColor = "";
-  const flush = () => {
-    const text = escapeHtml(run);
-    html += runColor ? `<span style="color:${runColor}">${text}</span>` : text;
-    run = "";
-  };
-  chars.forEach((char, x) => {
-    if (char !== " " && colors[x] !== runColor) {
-      if (run) flush();
-      runColor = colors[x];
-    }
-    run += char;
-  });
-  flush();
-  return html;
+  return colorRuns(chars, colors)
+    .map(({ text, color }) => {
+      const escaped = escapeMarkup(text);
+      return color ? `<span style="color:${color}">${escaped}</span>` : escaped;
+    })
+    .join("");
 }
 
 export function asciiHtml(out: AsciiResult, ink: string | null, bg: string): string {
@@ -31,7 +17,7 @@ export function asciiHtml(out: AsciiResult, ink: string | null, bg: string): str
   const art =
     !ink && colors
       ? chars.map((row, y) => coloredRow(row, colors[y]) + "\n").join("")
-      : escapeHtml(text);
+      : escapeMarkup(text);
   const style = [
     "margin:0",
     `background:${bg}`,
