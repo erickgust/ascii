@@ -7,6 +7,10 @@ function bin(v: number): number {
   return b < 0 ? 0 : b >= BINS ? BINS - 1 : b;
 }
 
+function clampTile(t: number, tiles: number): number {
+  return t < 0 ? 0 : t >= tiles ? tiles - 1 : t;
+}
+
 export function applyTone(lum: Float32Array, w: number, h: number, mode: ToneMode): void {
   if (mode === "auto-levels") autoLevels(lum);
   else if (mode === "clahe") clahe(lum, w, h);
@@ -55,7 +59,7 @@ export function clahe(
 ): void {
   const tileW = w / tilesX;
   const tileH = h / tilesY;
-  const maps: Float32Array[] = new Array(tilesX * tilesY);
+  const maps = new Float32Array(tilesX * tilesY * BINS);
 
   for (let ty = 0; ty < tilesY; ty++) {
     const y0 = Math.floor(ty * tileH);
@@ -91,39 +95,42 @@ export function clahe(
         }
       }
 
-      const map = new Float32Array(BINS);
+      const base = (ty * tilesX + tx) * BINS;
       const denom = count || 1;
       let acc = 0;
       for (let b = 0; b < BINS; b++) {
         acc += hist[b];
-        map[b] = acc / denom;
+        maps[base + b] = acc / denom;
       }
-      maps[ty * tilesX + tx] = map;
     }
   }
 
-  const sample = (tx: number, ty: number, b: number): number => {
-    const cx = tx < 0 ? 0 : tx >= tilesX ? tilesX - 1 : tx;
-    const cy = ty < 0 ? 0 : ty >= tilesY ? tilesY - 1 : ty;
-    return maps[cy * tilesX + cx][b];
-  };
+  const left = new Int32Array(w);
+  const right = new Int32Array(w);
+  const weightX = new Float64Array(w);
+  for (let x = 0; x < w; x++) {
+    const fx = x / tileW - 0.5;
+    const tx0 = Math.floor(fx);
+    left[x] = clampTile(tx0, tilesX) * BINS;
+    right[x] = clampTile(tx0 + 1, tilesX) * BINS;
+    weightX[x] = fx - tx0;
+  }
 
   for (let y = 0; y < h; y++) {
     const fy = y / tileH - 0.5;
     const ty0 = Math.floor(fy);
     const wy = fy - ty0;
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
+    const upper = clampTile(ty0, tilesY) * tilesX * BINS;
+    const lower = clampTile(ty0 + 1, tilesY) * tilesX * BINS;
+    for (let x = 0, i = y * w; x < w; x++, i++) {
       const b = bin(lum[i]);
-      const fx = x / tileW - 0.5;
-      const tx0 = Math.floor(fx);
-      const wx = fx - tx0;
-      const v00 = sample(tx0, ty0, b);
-      const v10 = sample(tx0 + 1, ty0, b);
-      const v01 = sample(tx0, ty0 + 1, b);
-      const v11 = sample(tx0 + 1, ty0 + 1, b);
-      const top = v00 + (v10 - v00) * wx;
-      const bot = v01 + (v11 - v01) * wx;
+      const l = left[x] + b;
+      const r = right[x] + b;
+      const wx = weightX[x];
+      const v00 = maps[upper + l];
+      const v01 = maps[lower + l];
+      const top = v00 + (maps[upper + r] - v00) * wx;
+      const bot = v01 + (maps[lower + r] - v01) * wx;
       lum[i] = top + (bot - top) * wy;
     }
   }
