@@ -5,6 +5,7 @@ import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
 import { AsciiEngine, cropGrid, cropText, drawAscii } from "./engine/engine";
 import { MAX_EXPORT_FRAMES, frameTime, planExport } from "./exportPlan";
 import type { AsciiResult, Source } from "./engine/types";
+import { framesAt } from "./framesAt";
 import type { Mp4Writer } from "./mp4";
 import type { Status } from "./status";
 import {
@@ -86,6 +87,11 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
   });
 }
 
+async function* decode(file: File, times: number[]): AsyncGenerator<Source> {
+  const { decodeFrames } = await import("./decodeFrames");
+  yield* decodeFrames(file, times);
+}
+
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 export default function App() {
@@ -100,6 +106,7 @@ export default function App() {
 
   const settingsRef = useRef(settings);
   const sourceRef = useRef<Source | null>(null);
+  const fileRef = useRef<File | null>(null);
   const urlRef = useRef<string | null>(null);
   const lastRef = useRef<AsciiResult | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -221,6 +228,7 @@ export default function App() {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     const url = URL.createObjectURL(file);
     urlRef.current = url;
+    fileRef.current = file;
     setMedia({ status: "loading", type: null, name: file.name, meta: "decoding…" });
 
     const fail = () => {
@@ -333,20 +341,27 @@ export default function App() {
     maxFrames: number,
     onFrame: (frame: AsciiResult, index: number, fps: number) => void | Promise<void>,
   ) => {
+    const file = fileRef.current;
+    if (!file) return;
     const { fps, total } = planExport(v.duration, snapshot.fps, maxFrames);
+    const times = Array.from({ length: total }, (_, i) => frameTime(i, fps, v.duration));
+    const seek = async (time: number): Promise<Source> => {
+      await seekTo(v, time);
+      return v;
+    };
     const wasPaused = paused;
     v.pause();
     setPaused(true);
     cancelRef.current = false;
     setProgress({ done: 0, total, fps });
     try {
-      for (let i = 0; i < total; i++) {
-        await seekTo(v, frameTime(i, fps, v.duration));
-        const out = engine.convert(v, engineSettings(snapshot));
+      let i = 0;
+      for await (const source of framesAt(times, (t) => decode(file, t), seek)) {
+        const out = engine.convert(source, engineSettings(snapshot));
         if (!out) throw new Error(NO_OUTPUT);
         await onFrame(cropGrid(out, cropOf(snapshot)), i, fps);
         if (cancelRef.current) throw CANCELLED;
-        setProgress({ done: i + 1, total, fps });
+        setProgress({ done: ++i, total, fps });
       }
     } finally {
       setProgress(null);

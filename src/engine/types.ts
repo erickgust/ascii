@@ -5,7 +5,13 @@ export type Method = "shape" | "lightness";
 
 export type CharsetName = "STANDARD" | "DETAILED" | "BLOCKS" | "DOTS" | "MINIMAL" | "BINARY";
 
-export type Source = HTMLImageElement | HTMLVideoElement;
+export interface FrameSource {
+  width: number;
+  height: number;
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+}
+
+export type Source = HTMLImageElement | HTMLVideoElement | FrameSource;
 
 export interface AsciiSettings {
   columns: number;

@@ -23,6 +23,7 @@ const MAX_CELLS = 90000;
 const EDGE_GLYPHS = ["—", "\\", "|", "/"];
 
 export function sourceSize(src: Source): [number, number] {
+  if ("draw" in src) return [src.width, src.height];
   return src instanceof HTMLVideoElement
     ? [src.videoWidth, src.videoHeight]
     : [src.naturalWidth, src.naturalHeight];
@@ -72,7 +73,8 @@ export class AsciiEngine {
     if (!ctx) return null;
     try {
       prepareDownscale(ctx, w, h);
-      ctx.drawImage(src, 0, 0, w, h);
+      if ("draw" in src) src.draw(ctx, w, h);
+      else ctx.drawImage(src, 0, 0, w, h);
       return ctx.getImageData(0, 0, w, h).data;
     } catch {
       return null;
