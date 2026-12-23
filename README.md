@@ -10,6 +10,7 @@ ASCII art generator. React + TypeScript + Tailwind CSS on [Vite+](https://vitepl
 | `bun run build`   | Type-check and build for production            |
 | `bun run preview` | Serve the production build                     |
 | `bun run check`   | Format check, lint and type-check (`vp check`) |
+| `bun run test`    | Run the unit tests once                        |
 | `bun run fmt`     | Format everything (Oxfmt)                      |
 | `bun run lint`    | Lint (Oxlint)                                  |
 
@@ -18,5 +19,5 @@ ASCII art generator. React + TypeScript + Tailwind CSS on [Vite+](https://vitepl
 Managed by [lefthook](https://lefthook.dev), installed on `bun install`.
 
 - **pre-commit**: `vp check --fix` on staged files, fixes re-staged
-- **pre-push**: `vp check` on the whole project
+- **pre-push**: `vp check` and the unit tests on the whole project
 - **commit-msg**: enforces Conventional Commits

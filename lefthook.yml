@@ -9,6 +9,8 @@ pre-push:
   commands:
     check:
       run: bunx vp check
+    test:
+      run: bunx vp test run
 
 commit-msg:
   commands:
