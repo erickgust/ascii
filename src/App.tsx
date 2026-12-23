@@ -428,6 +428,27 @@ export default function App() {
     }
   };
 
+  const exportPng = () => {
+    if (media.status !== "ready" || exporting) return;
+    setNotice(null);
+    const s = settingsRef.current;
+    const ink = inkColor(s);
+    const out = lastRef.current ?? render();
+    if (!out || (!ink && !out.colors)) {
+      setNotice(NO_OUTPUT);
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    drawAscii(canvas, cropGrid(out, cropOf(s)), ink, s.bgColor);
+    canvas.toBlob((blob) => {
+      if (blob) download(blob, `${baseName(media.name)}_ascii.png`);
+      else
+        setNotice(
+          `This browser could not create a PNG at ${canvas.width} × ${canvas.height}. Try a different Resolution or crop.`,
+        );
+    }, "image/png");
+  };
+
   const copy = () => {
     if (media.status !== "ready") return;
     setNotice(null);
@@ -495,6 +516,7 @@ export default function App() {
         notice={notice ?? engineError}
         onExport={exportPrimary}
         onExportMp4={exportVideo}
+        onExportPng={exportPng}
         onCancelExport={() => {
           cancelRef.current = true;
         }}

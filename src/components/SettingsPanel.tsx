@@ -79,6 +79,7 @@ export function SettingsPanel({
   notice,
   onExport,
   onExportMp4,
+  onExportPng,
   onCancelExport,
   onCopy,
 }: {
@@ -92,6 +93,7 @@ export function SettingsPanel({
   notice: string | null;
   onExport: () => void;
   onExportMp4: () => void;
+  onExportPng: () => void;
   onCancelExport: () => void;
   onCopy: () => void;
 }) {
@@ -239,6 +241,12 @@ export function SettingsPanel({
           {isVideo && (
             <ExportButton label="Export MP4" extension=".mp4" ready={ready} onClick={onExportMp4} />
           )}
+          <ExportButton
+            label={isVideo ? "Export Frame" : "Export PNG"}
+            extension=".png"
+            ready={ready}
+            onClick={onExportPng}
+          />
         </div>
 
         <button
@@ -281,8 +289,8 @@ export function SettingsPanel({
         )}
         <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-6">
           {isVideo
-            ? "ZIP exports one .txt per frame, up to 600 frames: longer clips use a lower frame rate. MP4 exports the whole clip as a silent video."
-            : "Image exports the ASCII grid as a single .txt file."}
+            ? "ZIP exports one .txt per frame, up to 600 frames: longer clips use a lower frame rate. MP4 exports the whole clip as a silent video. PNG saves the frame in the preview."
+            : "Text exports the ASCII grid as a single .txt file. PNG saves it as an image with its colors."}
         </p>
       </Section>
     </aside>
