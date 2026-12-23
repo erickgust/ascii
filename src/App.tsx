@@ -3,9 +3,10 @@ import { type PointerEvent, useCallback, useEffect, useReducer, useRef, useState
 import { type DropHandlers, InputPanel } from "./components/InputPanel";
 import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
 import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
-import { AsciiEngine, cropText, drawAscii } from "./engine/engine";
-import { planExport } from "./exportPlan";
+import { AsciiEngine, cropGrid, cropText, drawAscii } from "./engine/engine";
+import { MAX_EXPORT_FRAMES, frameTime, planExport } from "./exportPlan";
 import type { AsciiResult, Source } from "./engine/types";
+import type { Mp4Writer } from "./mp4";
 import type { Status } from "./status";
 import { DEFAULTS, type Settings, engineSettings, inkColor, settingsReducer } from "./settings";
 
@@ -19,6 +20,7 @@ interface Media {
 const CROP_KEY = { top: "cropT", bottom: "cropB", left: "cropL", right: "cropR" } as const;
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
 const NO_OUTPUT = "The ASCII output isn't ready yet. Try again, or switch Method to Lightness.";
+const CANCELLED = new Error("Export cancelled.");
 const FONT_FAILED =
   "The ASCII font failed to load, so Shape mode cannot render. Switch Method to Lightness or reload the page.";
 
@@ -96,6 +98,7 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const centerRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef(false);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
@@ -134,11 +137,6 @@ export default function App() {
   const currentText = (): string => {
     const out = lastRef.current ?? render();
     return out ? cropText(out, cropOf(settingsRef.current)) : "";
-  };
-
-  const frameText = (src: Source, s: Settings): string => {
-    const out = engine.convert(src, engineSettings(s));
-    return out ? cropText(out, cropOf(s)) : "";
   };
 
   useEffect(() => {
@@ -317,27 +315,27 @@ export default function App() {
     window.addEventListener("pointercancel", end);
   };
 
-  const exportZip = async (v: HTMLVideoElement) => {
-    const snapshot = settingsRef.current;
-    const { fps, total } = planExport(v.duration, snapshot.fps);
+  const renderFrames = async (
+    v: HTMLVideoElement,
+    snapshot: Settings,
+    maxFrames: number,
+    onFrame: (frame: AsciiResult, index: number, fps: number) => void | Promise<void>,
+  ) => {
+    const { fps, total } = planExport(v.duration, snapshot.fps, maxFrames);
     const wasPaused = paused;
     v.pause();
     setPaused(true);
+    cancelRef.current = false;
     setProgress({ done: 0, total, fps });
     try {
-      const files: Record<string, Uint8Array> = {};
       for (let i = 0; i < total; i++) {
-        await seekTo(v, Math.min(v.duration - 0.001, i / fps));
-        const text = frameText(v, snapshot);
-        if (!text) throw new Error(NO_OUTPUT);
-        files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(text);
+        await seekTo(v, frameTime(i, fps, v.duration));
+        const out = engine.convert(v, engineSettings(snapshot));
+        if (!out) throw new Error(NO_OUTPUT);
+        await onFrame(cropGrid(out, cropOf(snapshot)), i, fps);
+        if (cancelRef.current) throw CANCELLED;
         setProgress({ done: i + 1, total, fps });
-        if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
       }
-      download(
-        new Blob([zipSync(files)], { type: "application/zip" }),
-        `${baseName(media.name)}_ascii.zip`,
-      );
     } finally {
       setProgress(null);
       if (!wasPaused) {
@@ -347,11 +345,50 @@ export default function App() {
     }
   };
 
+  const exportZip = async (v: HTMLVideoElement) => {
+    const files: Record<string, Uint8Array> = {};
+    await renderFrames(v, settingsRef.current, MAX_EXPORT_FRAMES, (frame, i) => {
+      files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(frame.text);
+    });
+    download(
+      new Blob([zipSync(files)], { type: "application/zip" }),
+      `${baseName(media.name)}_ascii.zip`,
+    );
+  };
+
+  const exportMp4 = async (v: HTMLVideoElement) => {
+    const snapshot = settingsRef.current;
+    const canvas = document.createElement("canvas");
+    const video: { writer?: Mp4Writer } = {};
+    try {
+      await renderFrames(v, snapshot, Infinity, async (frame, i, fps) => {
+        drawAscii(canvas, frame, inkColor(snapshot), snapshot.bgColor);
+        video.writer ??= await (await import("./mp4")).openMp4(canvas);
+        await video.writer.addFrame(i / fps, 1 / fps);
+      });
+      if (video.writer) download(await video.writer.finish(), `${baseName(media.name)}_ascii.mp4`);
+    } catch (e) {
+      await video.writer?.cancel();
+      throw e;
+    }
+  };
+
+  const reportExportError = (e: unknown) => {
+    if (e !== CANCELLED) setNotice(messageOf(e));
+  };
+
+  const exportVideo = () => {
+    const src = sourceRef.current;
+    if (media.status !== "ready" || exporting || !(src instanceof HTMLVideoElement)) return;
+    setNotice(null);
+    exportMp4(src).catch(reportExportError);
+  };
+
   const exportPrimary = () => {
     if (media.status !== "ready" || exporting) return;
     setNotice(null);
     const src = sourceRef.current;
-    if (src instanceof HTMLVideoElement) exportZip(src).catch((e) => setNotice(messageOf(e)));
+    if (src instanceof HTMLVideoElement) exportZip(src).catch(reportExportError);
     else {
       const text = currentText();
       if (text) download(new Blob([text], { type: "text/plain" }), `${baseName(media.name)}.txt`);
@@ -427,6 +464,10 @@ export default function App() {
         progress={progress}
         notice={notice ?? engineError}
         onExport={exportPrimary}
+        onExportMp4={exportVideo}
+        onCancelExport={() => {
+          cancelRef.current = true;
+        }}
         onCopy={copy}
       />
     </div>

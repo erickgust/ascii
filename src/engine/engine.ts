@@ -188,23 +188,35 @@ function cellLuma(lum: Float32Array, cols: number, rows: number, bigW: number): 
   return out;
 }
 
-export function cropText(out: AsciiResult, crop: CropFractions): string {
+export function cropGrid(out: AsciiResult, crop: CropFractions): AsciiResult {
   const { cols, rows } = out;
   const r0 = Math.min(rows - 1, Math.round(crop.top * rows));
   const r1 = Math.max(r0 + 1, rows - Math.round(crop.bottom * rows));
   const c0 = Math.min(cols - 1, Math.round(crop.left * cols));
   const c1 = Math.max(c0 + 1, cols - Math.round(crop.right * cols));
-  if (r0 === 0 && c0 === 0 && r1 === rows && c1 === cols) return out.text;
-  return (
-    out.chars
-      .slice(r0, r1)
-      .map((row) => row.slice(c0, c1).join(""))
-      .join("\n") + "\n"
-  );
+  if (r0 === 0 && c0 === 0 && r1 === rows && c1 === cols) return out;
+  const cut = (grid: string[][]) => grid.slice(r0, r1).map((row) => row.slice(c0, c1));
+  const chars = cut(out.chars);
+  return {
+    chars,
+    colors: out.colors && cut(out.colors),
+    text: chars.map((row) => row.join("")).join("\n") + "\n",
+    cols: c1 - c0,
+    rows: r1 - r0,
+  };
+}
+
+export function cropText(out: AsciiResult, crop: CropFractions): string {
+  return cropGrid(out, crop).text;
 }
 
 export const GLYPH_SIZE = 12;
 const GLYPH_W = GLYPH_SIZE * 0.6;
+
+export function canvasSize(cols: number, rows: number): [number, number] {
+  const evenWidth = Math.ceil(Math.round(cols * GLYPH_W) / 2) * 2;
+  return [evenWidth, rows * GLYPH_SIZE];
+}
 
 export function drawAscii(
   canvas: HTMLCanvasElement,
@@ -212,8 +224,7 @@ export function drawAscii(
   fill: string | null,
   bg: string,
 ): void {
-  const w = Math.round(out.cols * GLYPH_W);
-  const h = Math.round(out.rows * GLYPH_SIZE);
+  const [w, h] = canvasSize(out.cols, out.rows);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;

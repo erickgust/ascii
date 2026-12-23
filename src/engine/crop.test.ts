@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { cropText } from "./engine";
+import { canvasSize, cropGrid, cropText } from "./engine";
 import type { AsciiResult } from "./types";
 
 function grid(cols: number, rows: number): AsciiResult {
@@ -30,4 +30,25 @@ test("crop removes rows and columns by fraction", () => {
 test("extreme crop keeps one cell", () => {
   const out = cropText(grid(10, 4), { top: 0.95, bottom: 0.95, left: 0.95, right: 0.95 });
   expect(out).toBe("9\n");
+});
+
+test("cropped grid keeps colors aligned with characters", () => {
+  const g = grid(10, 4);
+  g.colors = g.chars.map((row, y) => row.map((_, x) => `${x},${y}`));
+  const out = cropGrid(g, { top: 0.25, bottom: 0.5, left: 0.2, right: 0.6 });
+  expect(out).toEqual({
+    chars: [["2", "3"]],
+    colors: [["2,1", "3,1"]],
+    text: "23\n",
+    cols: 2,
+    rows: 1,
+  });
+});
+
+test.each([
+  [120, 864],
+  [124, 894],
+  [1, 8],
+])("%i columns draw on an even %ipx canvas", (cols, width) => {
+  expect(canvasSize(cols, 5)).toEqual([width, 60]);
 });

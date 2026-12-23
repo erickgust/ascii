@@ -42,6 +42,32 @@ export interface ExportProgress {
   fps: number;
 }
 
+function ExportButton({
+  label,
+  extension,
+  ready,
+  onClick,
+}: {
+  label: string;
+  extension: string;
+  ready: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!ready}
+      className="flex w-full cursor-pointer items-center justify-between border border-ink bg-ink p-[13px] text-[11px] font-medium tracking-[0.1em] text-bg uppercase disabled:cursor-not-allowed disabled:border-white/18 disabled:bg-white/6 disabled:text-muted-6"
+    >
+      <span>{label}</span>
+      <span className={`text-[10px] ${ready ? "text-[rgb(34_36_230/0.5)]" : "text-muted-8"}`}>
+        {extension}
+      </span>
+    </button>
+  );
+}
+
 export function SettingsPanel({
   settings: s,
   set,
@@ -52,6 +78,8 @@ export function SettingsPanel({
   progress,
   notice,
   onExport,
+  onExportMp4,
+  onCancelExport,
   onCopy,
 }: {
   settings: Settings;
@@ -63,6 +91,8 @@ export function SettingsPanel({
   progress: ExportProgress | null;
   notice: string | null;
   onExport: () => void;
+  onExportMp4: () => void;
+  onCancelExport: () => void;
   onCopy: () => void;
 }) {
   const isShape = s.method === "shape";
@@ -201,17 +231,17 @@ export function SettingsPanel({
           />
         )}
 
-        <button
-          type="button"
-          onClick={onExport}
-          disabled={!ready}
-          className="flex w-full cursor-pointer items-center justify-between border border-ink bg-ink p-[13px] text-[11px] font-medium tracking-[0.1em] text-bg uppercase disabled:cursor-not-allowed disabled:border-white/18 disabled:bg-white/6 disabled:text-muted-6"
-        >
-          <span>{isVideo ? "Export ZIP" : "Export Text"}</span>
-          <span className={`text-[10px] ${ready ? "text-[rgb(34_36_230/0.5)]" : "text-muted-8"}`}>
-            {isVideo ? ".zip" : ".txt"}
-          </span>
-        </button>
+        <div className="flex flex-col gap-2">
+          <ExportButton
+            label={isVideo ? "Export ZIP" : "Export Text"}
+            extension={isVideo ? ".zip" : ".txt"}
+            ready={ready}
+            onClick={onExport}
+          />
+          {isVideo && (
+            <ExportButton label="Export MP4" extension=".mp4" ready={ready} onClick={onExportMp4} />
+          )}
+        </div>
 
         <button
           type="button"
@@ -236,6 +266,13 @@ export function SettingsPanel({
             <div className="mt-1.5 text-[9.5px] tracking-[0.06em] text-muted-5">
               frame {progress.done} / {progress.total} · {Number(progress.fps.toFixed(1))} fps
             </div>
+            <button
+              type="button"
+              onClick={onCancelExport}
+              className="mt-2.5 w-full cursor-pointer border border-white/18 bg-white/6 p-2.5 text-[10.5px] tracking-[0.12em] text-muted-1 uppercase"
+            >
+              Cancel Export
+            </button>
           </Progress.Root>
         )}
 
@@ -246,7 +283,7 @@ export function SettingsPanel({
         )}
         <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-6">
           {isVideo
-            ? "Video exports one .txt per frame, bundled into a .zip. Up to 600 frames: longer clips use a lower frame rate."
+            ? "ZIP exports one .txt per frame, up to 600 frames: longer clips use a lower frame rate. MP4 exports the whole clip as a silent video."
             : "Image exports the ASCII grid as a single .txt file."}
         </p>
       </Section>

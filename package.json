@@ -17,6 +17,7 @@
     "@base-ui/react": "^1.10.0",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "fflate": "^0.8.4",
+    "mediabunny": "^1.66.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
