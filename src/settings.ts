@@ -1,4 +1,5 @@
 import type { DitherMode } from "./engine/dither";
+import { fadePalette } from "./engine/fade";
 import type { ToneMode } from "./engine/tone";
 import type { AsciiSettings, CharsetName, Method } from "./engine/types";
 
@@ -26,6 +27,7 @@ export interface Settings {
   dither: DitherMode;
   edgeGlyphs: boolean;
   edgeThreshold: number;
+  fade: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -50,6 +52,7 @@ export const DEFAULTS: Settings = {
   dither: "none",
   edgeGlyphs: false,
   edgeThreshold: 0.28,
+  fade: false,
 };
 
 const VIEW_ONLY = new Set(["zoom", "fps", "cropT", "cropB", "cropL", "cropR"]);
@@ -81,10 +84,13 @@ function themeColor(token: string): string {
   return value;
 }
 
-export function inkColor(s: Settings): string | null {
-  if (s.colorMode === "original") return null;
+function solidInk(s: Settings): string {
   const token = FIXED_INK_TOKEN[s.colorMode];
   return token ? themeColor(token) : s.fgColor;
+}
+
+export function inkColor(s: Settings): string | null {
+  return s.colorMode === "original" || s.fade ? null : solidInk(s);
 }
 
 export function engineSettings(s: Settings): AsciiSettings {
@@ -98,6 +104,7 @@ export function engineSettings(s: Settings): AsciiSettings {
     charset: s.charset,
     invert: s.invert,
     sampleColor: s.colorMode === "original",
+    fadePalette: s.fade && s.colorMode !== "original" ? fadePalette(solidInk(s), s.bgColor) : null,
     tone: s.tone,
     dither: s.dither,
     edgeGlyphs: s.edgeGlyphs,

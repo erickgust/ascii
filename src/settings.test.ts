@@ -1,5 +1,12 @@
 import { expect, test } from "vite-plus/test";
-import { DEFAULTS, type Settings, engineSettings, renderKey, settingsReducer } from "./settings";
+import {
+  DEFAULTS,
+  type Settings,
+  engineSettings,
+  inkColor,
+  renderKey,
+  settingsReducer,
+} from "./settings";
 
 test("set patches a copy", () => {
   const next = settingsReducer(DEFAULTS, { type: "set", patch: { columns: 200 } });
@@ -14,6 +21,20 @@ test("reset returns the defaults", () => {
 test("original color mode samples color", () => {
   expect(engineSettings({ ...DEFAULTS, colorMode: "original" }).sampleColor).toBe(true);
   expect(engineSettings({ ...DEFAULTS, colorMode: "mono" }).sampleColor).toBe(false);
+});
+
+test("fade replaces the single ink with a palette", () => {
+  expect(inkColor(DEFAULTS)).toBe(DEFAULTS.fgColor);
+  expect(engineSettings(DEFAULTS).fadePalette).toBeNull();
+  const faded = { ...DEFAULTS, fade: true };
+  expect(inkColor(faded)).toBeNull();
+  expect(engineSettings(faded).fadePalette).toHaveLength(16);
+});
+
+test("fade leaves original colors alone", () => {
+  const settings = engineSettings({ ...DEFAULTS, fade: true, colorMode: "original" });
+  expect(settings.sampleColor).toBe(true);
+  expect(settings.fadePalette).toBeNull();
 });
 
 test("engine settings drop view-only fields", () => {
@@ -38,6 +59,7 @@ test.each<Partial<Settings>>([
   { fgColor: "#000000" },
   { bgColor: "#000000" },
   { edgeGlyphs: true },
+  { fade: true },
 ])("%o needs a new render", (patch) => {
   expect(renderKey({ ...DEFAULTS, ...patch })).not.toBe(renderKey(DEFAULTS));
 });

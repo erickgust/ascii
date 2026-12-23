@@ -12,6 +12,7 @@ const settings = (overrides: Partial<AsciiSettings> = {}): AsciiSettings => ({
   charset: "STANDARD",
   invert: false,
   sampleColor: false,
+  fadePalette: null,
   tone: "none",
   dither: "none",
   edgeGlyphs: false,

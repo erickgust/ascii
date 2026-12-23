@@ -1,5 +1,6 @@
 import { ditherIndices } from "./dither";
 import { gradientField } from "./edges";
+import { fadeColor } from "./fade";
 import { fillLum } from "./luminance";
 import {
   CELL_H,
@@ -103,7 +104,8 @@ export class AsciiEngine {
     const idx = ditherIndices(lum, cols, rows, ramp.length, cfg.dither);
 
     const chars: string[][] = new Array(rows);
-    const colors: string[][] | null = cfg.sampleColor ? new Array(rows) : null;
+    const palette = cfg.fadePalette;
+    const colors: string[][] | null = cfg.sampleColor || palette ? new Array(rows) : null;
     let text = "";
     for (let y = 0; y < rows; y++) {
       const row: string[] = new Array(cols);
@@ -114,7 +116,8 @@ export class AsciiEngine {
           edges && edges.mag[cell] >= cfg.edgeThreshold
             ? edgeGlyph(edges.dir[cell])
             : ramp.charAt(idx[cell]);
-        if (colors) {
+        if (palette) crow[x] = fadeColor(palette, 1 - lum[cell]);
+        else if (colors) {
           const i = cell * 4;
           crow[x] = `rgb(${px[i]},${px[i + 1]},${px[i + 2]})`;
         }
@@ -144,12 +147,12 @@ export class AsciiEngine {
     fillLum(px, lum, cfg, false);
     if (cfg.tone !== "none") applyTone(lum, bigW, bigH, cfg.tone);
 
-    const edges = cfg.edgeGlyphs
-      ? gradientField(cellLuma(lum, cols, rows, bigW), cols, rows)
-      : null;
+    const light = cfg.edgeGlyphs || cfg.fadePalette ? cellLuma(lum, cols, rows, bigW) : null;
+    const edges = cfg.edgeGlyphs && light ? gradientField(light, cols, rows) : null;
     const exp = cfg.edgeContrast;
     const chars: string[][] = new Array(rows);
-    const colors: string[][] | null = cfg.sampleColor ? new Array(rows) : null;
+    const palette = cfg.fadePalette;
+    const colors: string[][] | null = cfg.sampleColor || palette ? new Array(rows) : null;
     const sv = new Array<number>(6);
     const ev = new Array<number>(10);
     const offsets = kernelOffsets(bigW);
@@ -170,7 +173,8 @@ export class AsciiEngine {
           ch = edgeGlyph(edges.dir[cell]);
         }
         row[gx] = ch;
-        if (colors) {
+        if (palette && light) crow[gx] = fadeColor(palette, light[cell]);
+        else if (colors) {
           const ci = ((baseY + (CELL_H >> 1)) * bigW + baseX + (CELL_W >> 1)) * 4;
           crow[gx] = `rgb(${px[ci]},${px[ci + 1]},${px[ci + 2]})`;
         }

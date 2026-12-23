@@ -23,6 +23,7 @@ export interface AsciiSettings {
   charset: CharsetName;
   invert: boolean;
   sampleColor: boolean;
+  fadePalette: string[] | null;
   tone: ToneMode;
   dither: DitherMode;
   edgeGlyphs: boolean;

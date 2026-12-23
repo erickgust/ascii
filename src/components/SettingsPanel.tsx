@@ -220,6 +220,9 @@ export function SettingsPanel({
         />
         <ColorRow label="Foreground" value={s.fgColor} onChange={(fgColor) => set({ fgColor })} />
         <ColorRow label="Background" value={s.bgColor} onChange={(bgColor) => set({ bgColor })} />
+        {s.colorMode !== "original" && (
+          <ToggleRow label="Fade" pressed={s.fade} onChange={(fade) => set({ fade })} />
+        )}
       </Section>
 
       <Section title="Export" last>
