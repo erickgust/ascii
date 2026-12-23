@@ -1,5 +1,13 @@
-import { type PointerEvent, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { type DropHandlers, InputPanel } from "./components/InputPanel";
+import {
+  type DragEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
+import { InputPanel } from "./components/InputPanel";
 import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
 import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
 import { AsciiEngine, cropGrid, cropText, drawAscii } from "./engine/engine";
@@ -274,16 +282,16 @@ export default function App() {
     }
   };
 
-  const drop: DropHandlers = {
-    onDragOver: (e) => {
+  const drop = {
+    onDragOver: (e: DragEvent) => {
       e.preventDefault();
       setDragOver(true);
     },
-    onDragLeave: (e) => {
-      e.preventDefault();
+    onDragLeave: (e: DragEvent) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
       setDragOver(false);
     },
-    onDrop: (e) => {
+    onDrop: (e: DragEvent) => {
       e.preventDefault();
       setDragOver(false);
       const f = e.dataTransfer.files[0];
@@ -452,7 +460,7 @@ export default function App() {
       : "CANVAS2D";
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-bg font-mono text-ink">
+    <div {...drop} className="flex h-screen w-full overflow-hidden bg-bg font-mono text-ink">
       <InputPanel
         status={media.status}
         fileName={media.name}
@@ -460,7 +468,6 @@ export default function App() {
         isVideo={isVideo}
         paused={paused}
         dragOver={dragOver}
-        drop={drop}
         onFile={loadFile}
         onPlayPause={playPause}
       />
@@ -472,7 +479,6 @@ export default function App() {
         canvasRef={canvasRef}
         crop={crop}
         zoom={settings.zoom}
-        drop={drop}
         onCropStart={startCrop}
         onCropNudge={(side, delta) => setCrop(side, crop[side] + delta)}
         onResetCrop={() => set({ cropT: 0, cropB: 0, cropL: 0, cropR: 0 })}

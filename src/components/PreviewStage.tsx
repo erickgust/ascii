@@ -1,6 +1,5 @@
 import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 import { STATUS_STYLE, type Status } from "../status";
-import type { DropHandlers } from "./InputPanel";
 
 export type CropSide = "top" | "bottom" | "left" | "right";
 
@@ -74,7 +73,6 @@ export function PreviewStage({
   canvasRef,
   crop,
   zoom,
-  drop,
   onCropStart,
   onCropNudge,
   onResetCrop,
@@ -87,7 +85,6 @@ export function PreviewStage({
   canvasRef: RefObject<HTMLCanvasElement | null>;
   crop: Crop;
   zoom: number;
-  drop: DropHandlers;
   onCropStart: (side: CropSide, e: PointerEvent) => void;
   onCropNudge: (side: CropSide, delta: number) => void;
   onResetCrop: () => void;
@@ -99,7 +96,6 @@ export function PreviewStage({
   return (
     <main
       ref={centerRef}
-      {...drop}
       className="blueprint-grid relative flex flex-1 items-center justify-center overflow-hidden"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[3] flex items-center gap-[9px] px-[18px] py-[13px]">

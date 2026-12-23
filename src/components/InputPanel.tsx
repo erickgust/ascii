@@ -1,11 +1,5 @@
-import { type DragEvent, useRef } from "react";
+import { useRef } from "react";
 import { STATUS_STYLE, type Status } from "../status";
-
-export interface DropHandlers {
-  onDragOver: (e: DragEvent) => void;
-  onDragLeave: (e: DragEvent) => void;
-  onDrop: (e: DragEvent) => void;
-}
 
 export function InputPanel({
   status,
@@ -14,7 +8,6 @@ export function InputPanel({
   isVideo,
   paused,
   dragOver,
-  drop,
   onFile,
   onPlayPause,
 }: {
@@ -24,7 +17,6 @@ export function InputPanel({
   isVideo: boolean;
   paused: boolean;
   dragOver: boolean;
-  drop: DropHandlers;
   onFile: (file: File) => void;
   onPlayPause: () => void;
 }) {
@@ -67,7 +59,6 @@ export function InputPanel({
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          {...drop}
           className={`block w-full cursor-pointer border border-dashed px-4 py-[26px] text-center transition-all duration-[120ms] select-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent ${
             dragOver ? "border-accent bg-white/10" : "border-white/28 bg-white/5"
           }`}
