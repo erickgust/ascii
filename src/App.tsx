@@ -1,4 +1,3 @@
-import { strToU8, zipSync } from "fflate";
 import { type PointerEvent, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { type DropHandlers, InputPanel } from "./components/InputPanel";
 import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
@@ -16,6 +15,7 @@ import {
   renderKey,
   settingsReducer,
 } from "./settings";
+import { openZip } from "./zipFrames";
 
 interface Media {
   status: Status;
@@ -358,14 +358,11 @@ export default function App() {
   };
 
   const exportZip = async (v: HTMLVideoElement) => {
-    const files: Record<string, Uint8Array> = {};
+    const zip = openZip();
     await renderFrames(v, settingsRef.current, MAX_EXPORT_FRAMES, (frame, i) => {
-      files[`frame_${String(i).padStart(4, "0")}.txt`] = strToU8(frame.text);
+      zip.add(`frame_${String(i).padStart(4, "0")}.txt`, frame.text);
     });
-    download(
-      new Blob([zipSync(files)], { type: "application/zip" }),
-      `${baseName(media.name)}_ascii.zip`,
-    );
+    download(zip.finish(), `${baseName(media.name)}_ascii.zip`);
   };
 
   const exportMp4 = async (v: HTMLVideoElement) => {
