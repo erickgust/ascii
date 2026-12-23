@@ -52,6 +52,12 @@ export const DEFAULTS: Settings = {
   edgeThreshold: 0.28,
 };
 
+const VIEW_ONLY = new Set(["zoom", "fps", "cropT", "cropB", "cropL", "cropR"]);
+
+export function renderKey(s: Settings): string {
+  return JSON.stringify(Object.entries(s).filter(([key]) => !VIEW_ONLY.has(key)));
+}
+
 export type SettingsAction = { type: "set"; patch: Partial<Settings> } | { type: "reset" };
 
 export function settingsReducer(s: Settings, a: SettingsAction): Settings {

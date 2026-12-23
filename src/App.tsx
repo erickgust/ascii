@@ -8,7 +8,14 @@ import { MAX_EXPORT_FRAMES, frameTime, planExport } from "./exportPlan";
 import type { AsciiResult, Source } from "./engine/types";
 import type { Mp4Writer } from "./mp4";
 import type { Status } from "./status";
-import { DEFAULTS, type Settings, engineSettings, inkColor, settingsReducer } from "./settings";
+import {
+  DEFAULTS,
+  type Settings,
+  engineSettings,
+  inkColor,
+  renderKey,
+  settingsReducer,
+} from "./settings";
 
 interface Media {
   status: Status;
@@ -105,6 +112,7 @@ export default function App() {
   const set = (patch: Partial<Settings>) => dispatch({ type: "set", patch });
   const exporting = progress !== null;
   const isVideo = media.type === "video";
+  const outputKey = renderKey(settings);
 
   const layout = useCallback(() => {
     const cv = canvasRef.current;
@@ -147,7 +155,11 @@ export default function App() {
     if (media.status !== "ready" || (isVideo && !paused)) return;
     const id = requestAnimationFrame(() => render());
     return () => cancelAnimationFrame(id);
-  }, [settings, media.status, isVideo, paused, render]);
+  }, [outputKey, media.status, isVideo, paused, render]);
+
+  useEffect(() => {
+    layout();
+  }, [settings.zoom, layout]);
 
   useEffect(() => {
     const video = sourceRef.current;
