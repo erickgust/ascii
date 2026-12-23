@@ -22,6 +22,11 @@ const MAX_CELLS = 90000;
 
 const EDGE_GLYPHS = ["—", "\\", "|", "/"];
 
+export function edgeGlyph(dir: number): string {
+  const deg = (dir * 180) / Math.PI + 90;
+  return EDGE_GLYPHS[Math.round(((deg % 180) + 180) / 45) % 4];
+}
+
 export function sourceSize(src: Source): [number, number] {
   if ("draw" in src) return [src.width, src.height];
   return src instanceof HTMLVideoElement
@@ -94,6 +99,7 @@ export class AsciiEngine {
     const lum = new Float32Array(cols * rows);
     fillLum(px, lum, cfg, true);
     if (cfg.tone !== "none") applyTone(lum, cols, rows, cfg.tone);
+    const edges = cfg.edgeGlyphs ? gradientField(lum, cols, rows) : null;
     const idx = ditherIndices(lum, cols, rows, ramp.length, cfg.dither);
 
     const chars: string[][] = new Array(rows);
@@ -104,7 +110,10 @@ export class AsciiEngine {
       const crow: string[] = new Array(cols);
       for (let x = 0; x < cols; x++) {
         const cell = y * cols + x;
-        row[x] = ramp.charAt(idx[cell]);
+        row[x] =
+          edges && edges.mag[cell] >= cfg.edgeThreshold
+            ? edgeGlyph(edges.dir[cell])
+            : ramp.charAt(idx[cell]);
         if (colors) {
           const i = cell * 4;
           crow[x] = `rgb(${px[i]},${px[i + 1]},${px[i + 2]})`;
@@ -158,8 +167,7 @@ export class AsciiEngine {
         let ch = this.matcher.lookup(sv);
         const cell = gy * cols + gx;
         if (edges && edges.mag[cell] >= cfg.edgeThreshold) {
-          const deg = (edges.dir[cell] * 180) / Math.PI + 90;
-          ch = EDGE_GLYPHS[Math.round(((deg % 180) + 180) / 45) % 4];
+          ch = edgeGlyph(edges.dir[cell]);
         }
         row[gx] = ch;
         if (colors) {

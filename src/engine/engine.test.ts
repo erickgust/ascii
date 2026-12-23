@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { gridSize } from "./engine";
+import { edgeGlyph, gridSize } from "./engine";
 
 test("square source keeps requested columns", () => {
   expect(gridSize(1000, 1000, 100)).toEqual({ cols: 100, rows: 60 });
@@ -30,4 +30,17 @@ test.each([
   const { cols, rows } = gridSize(w, h, 400);
   expect(cols * rows).toBeLessThanOrEqual(90500);
   expect(cols).toBeGreaterThanOrEqual(8);
+});
+
+test.each([
+  [0, "|"],
+  [Math.PI, "|"],
+  [Math.PI / 2, "—"],
+  [-Math.PI / 2, "—"],
+  [Math.PI / 4, "/"],
+  [(-3 * Math.PI) / 4, "/"],
+  [-Math.PI / 4, "\\"],
+  [(3 * Math.PI) / 4, "\\"],
+])("gradient direction %f draws %s", (dir, glyph) => {
+  expect(edgeGlyph(dir)).toBe(glyph);
 });

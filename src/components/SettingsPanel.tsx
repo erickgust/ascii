@@ -186,14 +186,12 @@ export function SettingsPanel({
             onChange={(dither) => set({ dither })}
           />
         )}
-        {isShape && (
-          <ToggleRow
-            label="Edge Glyphs"
-            pressed={s.edgeGlyphs}
-            onChange={(edgeGlyphs) => set({ edgeGlyphs })}
-          />
-        )}
-        {isShape && s.edgeGlyphs && (
+        <ToggleRow
+          label="Edge Glyphs"
+          pressed={s.edgeGlyphs}
+          onChange={(edgeGlyphs) => set({ edgeGlyphs })}
+        />
+        {s.edgeGlyphs && (
           <SliderRow
             label="Threshold"
             value={s.edgeThreshold}
