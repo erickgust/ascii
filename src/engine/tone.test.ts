@@ -12,10 +12,12 @@ function referenceClahe(
   lum: Float32Array,
   w: number,
   h: number,
-  tilesX = 8,
-  tilesY = 8,
+  maxTilesX = 8,
+  maxTilesY = 8,
   clipLimit = 2.5,
 ): void {
+  const tilesX = Math.min(maxTilesX, w);
+  const tilesY = Math.min(maxTilesY, h);
   const tileW = w / tilesX;
   const tileH = h / tilesY;
   const maps: Float32Array[] = new Array(tilesX * tilesY);
@@ -27,7 +29,7 @@ function referenceClahe(
       const x0 = Math.floor(tx * tileW);
       const x1 = tx === tilesX - 1 ? w : Math.floor((tx + 1) * tileW);
 
-      const hist = new Int32Array(BINS);
+      const hist = new Float64Array(BINS);
       let count = 0;
       for (let y = y0; y < y1; y++) {
         for (let x = x0, i = y * w + x0; x < x1; x++, i++) {
@@ -36,7 +38,7 @@ function referenceClahe(
         }
       }
 
-      const limit = Math.max(1, Math.floor((clipLimit * count) / BINS));
+      const limit = (clipLimit * count) / BINS;
       let excess = 0;
       for (let b = 0; b < BINS; b++) {
         if (hist[b] > limit) {
@@ -44,15 +46,8 @@ function referenceClahe(
           hist[b] = limit;
         }
       }
-      const inc = Math.floor(excess / BINS);
-      let rem = excess - inc * BINS;
-      for (let b = 0; b < BINS; b++) {
-        hist[b] += inc;
-        if (rem > 0) {
-          hist[b]++;
-          rem--;
-        }
-      }
+      const share = excess / BINS;
+      for (let b = 0; b < BINS; b++) hist[b] += share;
 
       const map = new Float32Array(BINS);
       const denom = count || 1;
@@ -156,4 +151,22 @@ test.each([
   referenceClahe(expected, w, h);
   clahe(actual, w, h);
   expect(actual).toEqual(expected);
+});
+
+test.each([
+  [20, 7],
+  [20, 2],
+  [60, 20],
+  [120, 41],
+  [320, 108],
+  [180, 105],
+  [360, 210],
+  [1080, 615],
+])("clahe keeps flat greys close to their own level at %ix%i", (w, h) => {
+  for (const level of [0, 0.1, 0.25, 0.5, 0.75, 1]) {
+    const arr = new Float32Array(w * h).fill(level);
+    clahe(arr, w, h);
+    for (const value of [arr[0], arr[(h >> 1) * w + (w >> 1)], arr[arr.length - 1]])
+      expect(Math.abs(value - level)).toBeLessThan(0.02);
+  }
 });
