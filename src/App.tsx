@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { asciiHtml } from "./asciiHtml";
 import { InputPanel } from "./components/InputPanel";
 import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
 import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
@@ -428,18 +429,24 @@ export default function App() {
     }
   };
 
-  const exportPng = () => {
-    if (media.status !== "ready" || exporting) return;
+  const currentFrame = () => {
+    if (media.status !== "ready" || exporting) return null;
     setNotice(null);
     const s = settingsRef.current;
     const ink = inkColor(s);
     const out = lastRef.current ?? render();
     if (!out || (!ink && !out.colors)) {
       setNotice(NO_OUTPUT);
-      return;
+      return null;
     }
+    return { frame: cropGrid(out, cropOf(s)), ink, bg: s.bgColor };
+  };
+
+  const exportPng = () => {
+    const current = currentFrame();
+    if (!current) return;
     const canvas = document.createElement("canvas");
-    drawAscii(canvas, cropGrid(out, cropOf(s)), ink, s.bgColor);
+    drawAscii(canvas, current.frame, current.ink, current.bg);
     canvas.toBlob((blob) => {
       if (blob) download(blob, `${baseName(media.name)}_ascii.png`);
       else
@@ -447,6 +454,13 @@ export default function App() {
           `This browser could not create a PNG at ${canvas.width} × ${canvas.height}. Try a different Resolution or crop.`,
         );
     }, "image/png");
+  };
+
+  const exportHtml = () => {
+    const current = currentFrame();
+    if (!current) return;
+    const html = asciiHtml(current.frame, current.ink, current.bg);
+    download(new Blob([html], { type: "text/html" }), `${baseName(media.name)}_ascii.html`);
   };
 
   const copy = () => {
@@ -517,6 +531,7 @@ export default function App() {
         onExport={exportPrimary}
         onExportMp4={exportVideo}
         onExportPng={exportPng}
+        onExportHtml={exportHtml}
         onCancelExport={() => {
           cancelRef.current = true;
         }}
