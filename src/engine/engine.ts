@@ -28,13 +28,6 @@ export function edgeGlyph(dir: number): string {
   return EDGE_GLYPHS[Math.round(((deg % 180) + 180) / 45) % 4];
 }
 
-export function sourceSize(src: Source): [number, number] {
-  if ("draw" in src) return [src.width, src.height];
-  return src instanceof HTMLVideoElement
-    ? [src.videoWidth, src.videoHeight]
-    : [src.naturalWidth, src.naturalHeight];
-}
-
 export function gridSize(
   sw: number,
   sh: number,
@@ -49,7 +42,7 @@ export function gridSize(
   return { cols, rows };
 }
 
-function prepareDownscale(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+function prepareDownscale(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number): void {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.clearRect(0, 0, w, h);
@@ -59,19 +52,15 @@ function prepareDownscale(ctx: CanvasRenderingContext2D, w: number, h: number): 
 
 export class AsciiEngine {
   private matcher = new ShapeMatcher();
-  private tmp = document.createElement("canvas");
+  private tmp = new OffscreenCanvas(1, 1);
   private lumBuffer = new Float32Array(0);
 
-  async ready(): Promise<void> {
-    const faces = await document.fonts.load(`700 ${CELL_H}px ${FONT_FAMILY}`);
-    if (faces.length === 0) throw new Error(`Font not available: ${FONT_FAMILY}`);
+  build(): void {
     this.matcher.build();
   }
 
   convert(src: Source, cfg: AsciiSettings): AsciiResult | null {
-    const [sw, sh] = sourceSize(src);
-    if (!sw || !sh) return null;
-    const { cols, rows } = gridSize(sw, sh, cfg.columns, cfg.charRatio);
+    const { cols, rows } = gridSize(src.width, src.height, cfg.columns, cfg.charRatio);
     return cfg.method === "shape"
       ? this.convertShape(src, cols, rows, cfg)
       : this.convertLightness(src, cols, rows, cfg);
@@ -207,27 +196,35 @@ function cellLuma(lum: Float32Array, cols: number, rows: number, bigW: number): 
   return out;
 }
 
-export function cropGrid(out: AsciiResult, crop: CropFractions): AsciiResult {
-  const { cols, rows } = out;
+type TextGrid = Pick<AsciiResult, "text" | "cols" | "rows">;
+
+function cropBounds({ cols, rows }: TextGrid, crop: CropFractions) {
   const r0 = Math.min(rows - 1, Math.round(crop.top * rows));
   const r1 = Math.max(r0 + 1, rows - Math.round(crop.bottom * rows));
   const c0 = Math.min(cols - 1, Math.round(crop.left * cols));
   const c1 = Math.max(c0 + 1, cols - Math.round(crop.right * cols));
-  if (r0 === 0 && c0 === 0 && r1 === rows && c1 === cols) return out;
+  return { r0, r1, c0, c1, full: r0 === 0 && c0 === 0 && r1 === rows && c1 === cols };
+}
+
+export function cropGrid(out: AsciiResult, crop: CropFractions): AsciiResult {
+  const { r0, r1, c0, c1, full } = cropBounds(out, crop);
+  if (full) return out;
   const cut = (grid: string[][]) => grid.slice(r0, r1).map((row) => row.slice(c0, c1));
-  const chars = cut(out.chars);
   return {
-    chars,
+    chars: cut(out.chars),
     colors: out.colors && cut(out.colors),
-    text: chars.map((row) => row.join("")).join("\n") + "\n",
+    text: cropText(out, crop),
     cols: c1 - c0,
     rows: r1 - r0,
     lineHeight: out.lineHeight,
   };
 }
 
-export function cropText(out: AsciiResult, crop: CropFractions): string {
-  return cropGrid(out, crop).text;
+export function cropText(out: TextGrid, crop: CropFractions): string {
+  const { r0, r1, c0, c1, full } = cropBounds(out, crop);
+  if (full) return out.text;
+  const lines = out.text.split("\n").slice(r0, r1);
+  return lines.map((line) => line.slice(c0, c1) + "\n").join("");
 }
 
 export const GLYPH_SIZE = 12;
@@ -248,7 +245,7 @@ export function canvasSize(cols: number, rows: number, lineHeight: number): [num
 }
 
 export function drawAscii(
-  canvas: HTMLCanvasElement,
+  canvas: OffscreenCanvas,
   out: AsciiResult,
   fill: string | null,
   bg: string,

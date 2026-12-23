@@ -8,10 +8,10 @@ export type CharsetName = "STANDARD" | "DETAILED" | "BLOCKS" | "DOTS" | "MINIMAL
 export interface FrameSource {
   width: number;
   height: number;
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+  draw: (ctx: OffscreenCanvasRenderingContext2D, w: number, h: number) => void;
 }
 
-export type Source = HTMLImageElement | HTMLVideoElement | FrameSource;
+export type Source = ImageBitmap | FrameSource;
 
 export interface AsciiSettings {
   columns: number;

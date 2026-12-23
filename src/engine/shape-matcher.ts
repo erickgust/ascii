@@ -145,12 +145,8 @@ export class ShapeMatcher {
 
   build(): void {
     const S = 4;
-    const big = document.createElement("canvas");
-    big.width = CELL_W * S;
-    big.height = CELL_H * S;
-    const small = document.createElement("canvas");
-    small.width = CELL_W;
-    small.height = CELL_H;
+    const big = new OffscreenCanvas(CELL_W * S, CELL_H * S);
+    const small = new OffscreenCanvas(CELL_W, CELL_H);
     const bctx = big.getContext("2d");
     const sctx = small.getContext("2d", { willReadFrequently: true });
     if (!bctx || !sctx)

@@ -49,5 +49,7 @@ export default defineConfig({
       },
     ],
   },
+  worker: { format: "es" },
+  optimizeDeps: { include: ["fflate", "mediabunny"] },
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
 });

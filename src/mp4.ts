@@ -13,7 +13,7 @@ export interface Mp4Writer {
   cancel: () => Promise<void>;
 }
 
-export async function openMp4(canvas: HTMLCanvasElement): Promise<Mp4Writer> {
+export async function openMp4(canvas: OffscreenCanvas): Promise<Mp4Writer> {
   const { width, height } = canvas;
   const quality = QUALITY_VERY_HIGH;
   if (!(await canEncodeVideo("avc", { width, height, quality })))
