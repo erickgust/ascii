@@ -83,3 +83,17 @@ test.each([
   fillLum(px, out, cfg, flip);
   expect(out).toEqual(expected);
 });
+
+test.each<Partial<AsciiSettings>>([
+  { brightness: 20 },
+  { contrast: 20 },
+  { gamma: 2 },
+  { invert: true },
+])("changing only %o changes the output", (patch) => {
+  const px = pixels();
+  const before = new Float32Array(4096);
+  const after = new Float32Array(4096);
+  fillLum(px, before, settings(), false);
+  fillLum(px, after, settings(patch), false);
+  expect(after).not.toEqual(before);
+});
