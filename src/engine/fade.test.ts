@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { fadeColor, fadePalette } from "./fade";
+import { fadeColor, fadePalette, textWithLevels } from "./fade";
 
 test("palette runs from a quarter of the ink to the full ink", () => {
   const palette = fadePalette("#ffffff", "#000000");
@@ -17,4 +17,23 @@ test("brighter cells get stronger ink", () => {
   expect(fadeColor(palette, 0)).toBe(palette[0]);
   expect(fadeColor(palette, 0.5)).toBe(palette[8]);
   expect(fadeColor(palette, 1)).toBe(palette[15]);
+});
+
+test("levels follow the text as one hex digit per cell", () => {
+  const palette = fadePalette("#ffffff", "#000000");
+  const out = {
+    chars: [
+      ["a", " "],
+      ["b", "c"],
+    ],
+    colors: [
+      [palette[15], palette[9]],
+      [palette[0], palette[10]],
+    ],
+    text: "a \nbc\n",
+    cols: 2,
+    rows: 2,
+  };
+  expect(textWithLevels(out, palette)).toBe("a \nbc\n---LEVELS---\nf0\n0a");
+  expect(textWithLevels(out, null)).toBe(out.text);
 });

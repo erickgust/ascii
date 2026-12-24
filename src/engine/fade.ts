@@ -1,3 +1,5 @@
+import type { AsciiResult } from "./types";
+
 const LEVELS = 16;
 const MIN_STRENGTH = 0.25;
 
@@ -16,4 +18,17 @@ export function fadePalette(ink: string, bg: string): string[] {
 
 export function fadeColor(palette: string[], light: number): string {
   return palette[Math.round(light * (palette.length - 1))];
+}
+
+const LEVELS_DELIMITER = "---LEVELS---\n";
+
+export function textWithLevels(out: AsciiResult, palette: string[] | null): string {
+  const { chars, colors, text } = out;
+  if (!palette || !colors) return text;
+  const levels = colors.map((row, y) =>
+    row
+      .map((color, x) => (chars[y][x] === " " ? "0" : palette.indexOf(color).toString(16)))
+      .join(""),
+  );
+  return text + LEVELS_DELIMITER + levels.join("\n");
 }

@@ -13,6 +13,7 @@ import { InputPanel } from "./components/InputPanel";
 import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStage";
 import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
 import { AsciiEngine, cropGrid, cropText, drawAscii } from "./engine/engine";
+import { textWithLevels } from "./engine/fade";
 import { MAX_EXPORT_FRAMES, frameTime, planExport } from "./exportPlan";
 import type { AsciiResult, Source } from "./engine/types";
 import { framesAt } from "./framesAt";
@@ -384,8 +385,10 @@ export default function App() {
 
   const exportZip = async (v: HTMLVideoElement) => {
     const zip = openZip();
-    await renderFrames(v, settingsRef.current, MAX_EXPORT_FRAMES, (frame, i) => {
-      zip.add(`frame_${String(i).padStart(4, "0")}.txt`, frame.text);
+    const snapshot = settingsRef.current;
+    const { fadePalette } = engineSettings(snapshot);
+    await renderFrames(v, snapshot, MAX_EXPORT_FRAMES, (frame, i) => {
+      zip.add(`frame_${String(i).padStart(4, "0")}.txt`, textWithLevels(frame, fadePalette));
     });
     download(zip.finish(), `${baseName(media.name)}_ascii.zip`);
   };

@@ -308,7 +308,7 @@ export function SettingsPanel({
         )}
         <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-6">
           {isVideo
-            ? "ZIP exports one .txt per frame, up to 600 frames: longer clips use a lower frame rate. MP4 exports the whole clip as a silent video. PNG, HTML and SVG save the frame in the preview. HTML keeps the text selectable, and SVG stays sharp at any size."
+            ? "ZIP exports one .txt per frame, up to 600 frames: longer clips use a lower frame rate. With Fade on, each .txt also lists the fade levels. MP4 exports the whole clip as a silent video. PNG, HTML and SVG save the frame in the preview. HTML keeps the text selectable, and SVG stays sharp at any size."
             : "Text exports the ASCII grid as a single .txt file. PNG saves it as an image with its colors. HTML keeps both the colors and selectable text. SVG stays sharp at any size."}
         </p>
       </Section>
