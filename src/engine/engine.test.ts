@@ -1,8 +1,20 @@
 import { expect, test } from "vite-plus/test";
-import { edgeGlyph, gridSize } from "./engine";
+import { canvasSize, edgeGlyph, gridSize, lineHeightFor } from "./engine";
 
 test("square source keeps requested columns", () => {
   expect(gridSize(1000, 1000, 100)).toEqual({ cols: 100, rows: 60 });
+});
+
+test.each([
+  [0.6, 92, 12],
+  [0.5, 76, 14.4],
+  [0.45, 69, 16],
+])("character ratio %f sets the rows and line height", (ratio, rows, lineHeight) => {
+  expect(gridSize(1920, 976, 300, ratio)).toEqual({ cols: 300, rows });
+  expect(lineHeightFor(ratio)).toBe(lineHeight);
+  const [width, height] = canvasSize(300, rows, lineHeight);
+  expect(width / height).toBeCloseTo(1920 / 976, 1);
+  expect(height % 2).toBe(0);
 });
 
 test("caps cells for large grids", () => {

@@ -15,6 +15,7 @@ export type Source = HTMLImageElement | HTMLVideoElement | FrameSource;
 
 export interface AsciiSettings {
   columns: number;
+  charRatio: number;
   method: Method;
   edgeContrast: number;
   brightness: number;
@@ -36,6 +37,7 @@ export interface AsciiResult {
   text: string;
   cols: number;
   rows: number;
+  lineHeight: number;
 }
 
 export interface CropFractions {

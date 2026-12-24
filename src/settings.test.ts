@@ -55,6 +55,7 @@ test.each<Partial<Settings>>([
 
 test.each<Partial<Settings>>([
   { columns: 200 },
+  { charRatio: 0.45 },
   { colorMode: "original" },
   { fgColor: "#000000" },
   { bgColor: "#000000" },

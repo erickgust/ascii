@@ -126,6 +126,15 @@ export function SettingsPanel({
           step={2}
           onChange={(columns) => set({ columns })}
         />
+        <SliderRow
+          label="Char Ratio"
+          value={s.charRatio}
+          display={s.charRatio.toFixed(2)}
+          min={0.4}
+          max={0.8}
+          step={0.01}
+          onChange={(charRatio) => set({ charRatio })}
+        />
         <SelectRow
           label="Method"
           value={s.method}

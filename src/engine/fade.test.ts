@@ -33,6 +33,7 @@ test("levels follow the text as one hex digit per cell", () => {
     text: "a \nbc\n",
     cols: 2,
     rows: 2,
+    lineHeight: 12,
   };
   expect(textWithLevels(out, palette)).toBe("a \nbc\n---LEVELS---\nf0\n0a");
   expect(textWithLevels(out, null)).toBe(out.text);

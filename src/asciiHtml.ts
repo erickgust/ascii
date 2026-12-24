@@ -22,7 +22,7 @@ export function asciiHtml(out: AsciiResult, ink: string | null, bg: string): str
     "margin:0",
     `background:${bg}`,
     ...(ink ? [`color:${ink}`] : []),
-    `font:700 ${GLYPH_SIZE}px/1 ${FONT_FAMILY}`,
+    `font:700 ${GLYPH_SIZE}px/${out.lineHeight}px ${FONT_FAMILY}`,
     "font-variant-ligatures:none",
   ].join(";");
   return `<!doctype html>

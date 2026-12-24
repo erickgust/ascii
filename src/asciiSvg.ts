@@ -1,4 +1,4 @@
-import { GLYPH_SIZE, GLYPH_W, canvasSize } from "./engine/engine";
+import { GLYPH_SIZE, GLYPH_W, canvasSize, glyphOffset } from "./engine/engine";
 import { FONT_FAMILY } from "./engine/shape-matcher";
 import type { AsciiResult } from "./engine/types";
 import { colorRuns, escapeMarkup } from "./markup";
@@ -24,11 +24,12 @@ export function asciiSvg(
   bg: string,
   fontUrl: string,
 ): string {
-  const { chars, colors, cols, rows } = out;
-  const [width, height] = canvasSize(cols, rows);
+  const { chars, colors, cols, rows, lineHeight } = out;
+  const [width, height] = canvasSize(cols, rows, lineHeight);
+  const baseline = glyphOffset(lineHeight) + BASELINE;
   const lines = chars.map((row, y) => {
     const content = !ink && colors ? coloredRow(row, colors[y]) : escapeXml(row.join(""));
-    return `<text x="0" y="${px(y * GLYPH_SIZE + BASELINE)}">${content}</text>`;
+    return `<text x="0" y="${px(y * lineHeight + baseline)}">${content}</text>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 <style>@font-face{font-family:'JetBrains Mono';font-weight:700;src:url(${fontUrl}) format('woff2')}text{white-space:pre;text-rendering:geometricPrecision;font-variant-ligatures:none}</style>

@@ -9,6 +9,7 @@ function result(lines: string[], colors: string[][] | null): AsciiResult {
     text: lines.map((line) => line + "\n").join(""),
     cols: lines[0].length,
     rows: lines.length,
+    lineHeight: 12,
   };
 }
 
@@ -39,4 +40,9 @@ test("neighbors with the same color share a span, including spaces between them"
     ' <span style="color:red">&lt;&amp; a</span>\n' +
       '<span style="color:red">b</span><span style="color:blue">b  </span>\n',
   );
+});
+
+test("line height follows the result", () => {
+  const html = asciiHtml({ ...result(["a"], null), lineHeight: 16 }, "#ffffff", "#000000");
+  expect(html).toContain("font:700 12px/16px ");
 });

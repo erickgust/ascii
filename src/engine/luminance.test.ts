@@ -4,6 +4,7 @@ import type { AsciiSettings } from "./types";
 
 const settings = (overrides: Partial<AsciiSettings> = {}): AsciiSettings => ({
   columns: 120,
+  charRatio: 0.6,
   method: "shape",
   edgeContrast: 2,
   brightness: 0,

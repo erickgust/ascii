@@ -7,6 +7,7 @@ export type ColorMode = "mono" | "original" | "cyan" | "green" | "amber";
 
 export interface Settings {
   columns: number;
+  charRatio: number;
   method: Method;
   edgeContrast: number;
   brightness: number;
@@ -32,6 +33,7 @@ export interface Settings {
 
 export const DEFAULTS: Settings = {
   columns: 120,
+  charRatio: 0.6,
   method: "shape",
   edgeContrast: 2.0,
   brightness: 0,
@@ -96,6 +98,7 @@ export function inkColor(s: Settings): string | null {
 export function engineSettings(s: Settings): AsciiSettings {
   return {
     columns: s.columns,
+    charRatio: s.charRatio,
     method: s.method,
     edgeContrast: s.edgeContrast,
     brightness: s.brightness,

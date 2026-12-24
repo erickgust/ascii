@@ -35,8 +35,13 @@ export function sourceSize(src: Source): [number, number] {
     : [src.naturalWidth, src.naturalHeight];
 }
 
-export function gridSize(sw: number, sh: number, columns: number): { cols: number; rows: number } {
-  const aspect = (sh / sw) * (CELL_W / CELL_H);
+export function gridSize(
+  sw: number,
+  sh: number,
+  columns: number,
+  charRatio = CELL_W / CELL_H,
+): { cols: number; rows: number } {
+  const aspect = (sh / sw) * charRatio;
   let cols = Math.max(8, Math.min(400, columns | 0));
   if (cols * cols * aspect > MAX_CELLS)
     cols = Math.max(8, Math.floor(Math.sqrt(MAX_CELLS / aspect)));
@@ -66,7 +71,7 @@ export class AsciiEngine {
   convert(src: Source, cfg: AsciiSettings): AsciiResult | null {
     const [sw, sh] = sourceSize(src);
     if (!sw || !sh) return null;
-    const { cols, rows } = gridSize(sw, sh, cfg.columns);
+    const { cols, rows } = gridSize(sw, sh, cfg.columns, cfg.charRatio);
     return cfg.method === "shape"
       ? this.convertShape(src, cols, rows, cfg)
       : this.convertLightness(src, cols, rows, cfg);
@@ -126,7 +131,7 @@ export class AsciiEngine {
       if (colors) colors[y] = crow;
       text += row.join("") + "\n";
     }
-    return { chars, colors, text, cols, rows };
+    return { chars, colors, text, cols, rows, lineHeight: lineHeightFor(cfg.charRatio) };
   }
 
   private convertShape(
@@ -183,7 +188,7 @@ export class AsciiEngine {
       if (colors) colors[gy] = crow;
       text += row.join("") + "\n";
     }
-    return { chars, colors, text, cols, rows };
+    return { chars, colors, text, cols, rows, lineHeight: lineHeightFor(cfg.charRatio) };
   }
 }
 
@@ -217,6 +222,7 @@ export function cropGrid(out: AsciiResult, crop: CropFractions): AsciiResult {
     text: chars.map((row) => row.join("")).join("\n") + "\n",
     cols: c1 - c0,
     rows: r1 - r0,
+    lineHeight: out.lineHeight,
   };
 }
 
@@ -227,9 +233,18 @@ export function cropText(out: AsciiResult, crop: CropFractions): string {
 export const GLYPH_SIZE = 12;
 export const GLYPH_W = GLYPH_SIZE * 0.6;
 
-export function canvasSize(cols: number, rows: number): [number, number] {
-  const evenWidth = Math.ceil(Math.round(cols * GLYPH_W) / 2) * 2;
-  return [evenWidth, rows * GLYPH_SIZE];
+export function lineHeightFor(charRatio: number): number {
+  return Number((GLYPH_W / charRatio).toFixed(2));
+}
+
+export function glyphOffset(lineHeight: number): number {
+  return (lineHeight - GLYPH_SIZE) / 2;
+}
+
+const evenPixels = (length: number) => Math.ceil(Math.round(length) / 2) * 2;
+
+export function canvasSize(cols: number, rows: number, lineHeight: number): [number, number] {
+  return [evenPixels(cols * GLYPH_W), evenPixels(rows * lineHeight)];
 }
 
 export function drawAscii(
@@ -238,7 +253,7 @@ export function drawAscii(
   fill: string | null,
   bg: string,
 ): void {
-  const [w, h] = canvasSize(out.cols, out.rows);
+  const [w, h] = canvasSize(out.cols, out.rows, out.lineHeight);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -250,13 +265,14 @@ export function drawAscii(
   ctx.font = `700 ${GLYPH_SIZE}px ${FONT_FAMILY}`;
   ctx.textBaseline = "top";
   if (fill) ctx.fillStyle = fill;
+  const top = glyphOffset(out.lineHeight);
   for (let y = 0; y < out.rows; y++) {
     const row = out.chars[y];
     const crow = out.colors?.[y];
     for (let x = 0; x < out.cols; x++) {
       if (row[x] === " ") continue;
       if (!fill && crow) ctx.fillStyle = crow[x];
-      ctx.fillText(row[x], x * GLYPH_W, y * GLYPH_SIZE);
+      ctx.fillText(row[x], x * GLYPH_W, top + y * out.lineHeight);
     }
   }
 }

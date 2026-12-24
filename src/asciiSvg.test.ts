@@ -9,6 +9,7 @@ function result(lines: string[], colors: string[][] | null): AsciiResult {
     text: lines.map((line) => line + "\n").join(""),
     cols: lines[0].length,
     rows: lines.length,
+    lineHeight: 12,
   };
 }
 
@@ -51,4 +52,11 @@ test("each color run starts at its own column", () => {
 test("the picture is as large as the PNG canvas", () => {
   const svg = asciiSvg(result(["abcdefghij", "abcdefghij"], null), "#ffffff", "#000000", "");
   expect(svg).toContain('width="72" height="24" viewBox="0 0 72 24"');
+});
+
+test("taller lines keep each row centered", () => {
+  const out = { ...result(["a", "b"], null), lineHeight: 16 };
+  const svg = asciiSvg(out, "#ffffff", "#000000", "");
+  expect(rowsOf(svg)).toEqual(['<text x="0" y="11.26">a</text>', '<text x="0" y="27.26">b</text>']);
+  expect(svg).toContain('height="32"');
 });

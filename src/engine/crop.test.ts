@@ -12,6 +12,7 @@ function grid(cols: number, rows: number): AsciiResult {
     text: chars.map((r) => r.join("") + "\n").join(""),
     cols,
     rows,
+    lineHeight: 16,
   };
 }
 
@@ -42,6 +43,7 @@ test("cropped grid keeps colors aligned with characters", () => {
     text: "23\n",
     cols: 2,
     rows: 1,
+    lineHeight: 16,
   });
 });
 
@@ -50,5 +52,5 @@ test.each([
   [124, 894],
   [1, 8],
 ])("%i columns draw on an even %ipx canvas", (cols, width) => {
-  expect(canvasSize(cols, 5)).toEqual([width, 60]);
+  expect(canvasSize(cols, 5, 12)).toEqual([width, 60]);
 });
