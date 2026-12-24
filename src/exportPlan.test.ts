@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { frameTime, planExport } from "./exportPlan";
+import { frameIndex, frameTime, planExport } from "./exportPlan";
 
 test("keeps the requested fps for short clips", () => {
   expect(planExport(10, 12)).toEqual({ fps: 12, total: 120 });
@@ -29,4 +29,21 @@ test("seeks just past the frame boundary", () => {
 
 test("keeps the last seek inside the clip", () => {
   expect(frameTime(60, 30, 2)).toBeLessThan(2);
+});
+
+test.each([12, 24, 30])("every exported frame at %i fps has its own index", (fps) => {
+  const indices = Array.from({ length: 60 }, (_, i) => frameIndex(frameTime(i, fps, 10), fps));
+  expect(indices).toEqual(Array.from({ length: 60 }, (_, i) => i));
+});
+
+test("rounded video timestamps do not repeat a frame", () => {
+  const indices = Array.from({ length: 60 }, (_, i) =>
+    frameIndex(Math.floor((i / 30) * 1e6) / 1e6, 30),
+  );
+  expect(new Set(indices).size).toBe(60);
+});
+
+test("a 30 fps clip shows 12 frames per second at 12 fps", () => {
+  const indices = Array.from({ length: 30 }, (_, i) => frameIndex(i / 30, 12));
+  expect(new Set(indices).size).toBe(12);
 });

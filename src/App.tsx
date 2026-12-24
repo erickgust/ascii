@@ -14,7 +14,7 @@ import { type Crop, type CropSide, PreviewStage } from "./components/PreviewStag
 import { type ExportProgress, SettingsPanel } from "./components/SettingsPanel";
 import { AsciiEngine, cropGrid, cropText, drawAscii } from "./engine/engine";
 import { textWithLevels } from "./engine/fade";
-import { MAX_EXPORT_FRAMES, frameTime, planExport } from "./exportPlan";
+import { MAX_EXPORT_FRAMES, frameIndex, frameTime, planExport } from "./exportPlan";
 import type { AsciiResult, Source } from "./engine/types";
 import { framesAt } from "./framesAt";
 import type { Mp4Writer } from "./mp4";
@@ -184,10 +184,22 @@ export default function App() {
     if (media.status !== "ready" || !isVideo || paused || exporting) return;
     if (!(video instanceof HTMLVideoElement)) return;
 
-    if (!("requestVideoFrameCallback" in video)) {
+    let shownFrame = -1;
+    let shownKey = "";
+    const renderAt = (time: number) => {
+      const s = settingsRef.current;
+      const frame = frameIndex(time, s.fps);
+      const key = renderKey(s);
+      if (frame === shownFrame && key === shownKey) return;
+      shownFrame = frame;
+      shownKey = key;
+      render();
+    };
+
+    if (typeof video.requestVideoFrameCallback !== "function") {
       let id = 0;
       const loop = () => {
-        render();
+        renderAt(video.currentTime);
         id = requestAnimationFrame(loop);
       };
       id = requestAnimationFrame(loop);
@@ -195,8 +207,8 @@ export default function App() {
     }
 
     let handle = 0;
-    const onFrame = () => {
-      render();
+    const onFrame: VideoFrameRequestCallback = (_now, { mediaTime }) => {
+      renderAt(mediaTime);
       handle = video.requestVideoFrameCallback(onFrame);
     };
     handle = video.requestVideoFrameCallback(onFrame);

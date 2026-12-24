@@ -17,3 +17,7 @@ const SEEK_MARGIN = 0.001;
 export function frameTime(index: number, fps: number, duration: number): number {
   return Math.min(duration - SEEK_MARGIN, index / fps + SEEK_MARGIN);
 }
+
+export function frameIndex(time: number, fps: number): number {
+  return Math.floor((time + SEEK_MARGIN) * fps);
+}
