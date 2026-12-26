@@ -1,7 +1,7 @@
 import { GLYPH_SIZE, GLYPH_W, canvasSize, glyphOffset } from "./engine/engine";
 import { FONT_FAMILY } from "./engine/shape-matcher";
 import type { AsciiResult } from "./engine/types";
-import { colorRuns, escapeMarkup } from "./markup";
+import { colorRuns, escapeMarkup, SEPARATE_GLYPHS } from "./markup";
 
 const BASELINE = GLYPH_SIZE * 0.772;
 
@@ -32,7 +32,7 @@ export function asciiSvg(
     return `<text x="0" y="${px(y * lineHeight + baseline)}">${content}</text>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-<style>@font-face{font-family:'JetBrains Mono';font-weight:700;src:url(${fontUrl}) format('woff2')}text{white-space:pre;text-rendering:geometricPrecision;font-variant-ligatures:none}</style>
+<style>@font-face{font-family:'JetBrains Mono';font-weight:700;src:url(${fontUrl}) format('woff2')}text{white-space:pre;text-rendering:geometricPrecision;${SEPARATE_GLYPHS}}</style>
 <rect width="100%" height="100%" fill="${bg}"/>
 <g font-family="${FONT_FAMILY}" font-weight="700" font-size="${GLYPH_SIZE}" xml:space="preserve"${ink ? ` fill="${ink}"` : ""}>
 ${lines.join("\n")}

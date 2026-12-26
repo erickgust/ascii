@@ -1,7 +1,7 @@
 import { GLYPH_SIZE } from "./engine/engine";
 import { FONT_FAMILY } from "./engine/shape-matcher";
 import type { AsciiResult } from "./engine/types";
-import { colorRuns, escapeMarkup } from "./markup";
+import { colorRuns, escapeMarkup, SEPARATE_GLYPHS } from "./markup";
 
 function coloredRow(chars: string[], colors: string[]): string {
   return colorRuns(chars, colors)
@@ -23,7 +23,7 @@ export function asciiHtml(out: AsciiResult, ink: string | null, bg: string): str
     `background:${bg}`,
     ...(ink ? [`color:${ink}`] : []),
     `font:700 ${GLYPH_SIZE}px/${out.lineHeight}px ${FONT_FAMILY}`,
-    "font-variant-ligatures:none",
+    SEPARATE_GLYPHS,
   ].join(";");
   return `<!doctype html>
 <html lang="en">

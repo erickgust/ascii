@@ -4,6 +4,8 @@ export interface ColorRun {
   color: string;
 }
 
+export const SEPARATE_GLYPHS = "font-variant-ligatures:none;font-feature-settings:'ccmp' 0";
+
 export function escapeMarkup(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 }
