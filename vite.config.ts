@@ -29,5 +29,6 @@ export default defineConfig({
       },
     ],
   },
+  test: { dir: "src" },
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
 });
