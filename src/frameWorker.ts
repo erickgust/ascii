@@ -27,7 +27,10 @@ let ready: Promise<void> | undefined;
 
 async function prepare(): Promise<void> {
   try {
-    const face = new FontFace("JetBrains Mono", `url(${fontUrl})`, { weight: "700" });
+    const face = new FontFace("JetBrains Mono", `url(${fontUrl})`, {
+      weight: "700",
+      featureSettings: '"calt" 0, "ccmp" 0',
+    });
     (self as unknown as FontFaceSource).fonts.add(await face.load());
     engine.build();
   } catch (e) {

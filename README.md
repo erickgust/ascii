@@ -16,7 +16,7 @@ ASCII art generator. React + TypeScript + Tailwind CSS on [Vite+](https://vitepl
 
 ## Browser tests
 
-`src/*.browser.test.tsx` run in headless Chromium. Install it once with `bunx playwright install --only-shell chromium`.
+`src/**/*.browser.test.tsx` run in headless Chromium, and `src/frameWorker.browser.test.tsx` also runs in Firefox. Install both once with `bunx playwright install --only-shell chromium firefox`.
 
 ## Git hooks
 

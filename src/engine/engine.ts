@@ -244,6 +244,17 @@ export function canvasSize(cols: number, rows: number, lineHeight: number): [num
   return [evenPixels(cols * GLYPH_W), evenPixels(rows * lineHeight)];
 }
 
+const MAX_ROW_DRIFT = 0.1;
+
+function spaceToGrid(ctx: OffscreenCanvasRenderingContext2D): void {
+  ctx.letterSpacing = "0px";
+  ctx.letterSpacing = `${GLYPH_W - ctx.measureText(" ").width}px`;
+}
+
+function fitsGrid(ctx: OffscreenCanvasRenderingContext2D, line: string): boolean {
+  return Math.abs(ctx.measureText(line).width - line.length * GLYPH_W) < MAX_ROW_DRIFT;
+}
+
 export function drawAscii(
   canvas: OffscreenCanvas,
   out: AsciiResult,
@@ -255,21 +266,28 @@ export function drawAscii(
     canvas.width = w;
     canvas.height = h;
   }
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return;
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
   ctx.font = `700 ${GLYPH_SIZE}px ${FONT_FAMILY}`;
+  spaceToGrid(ctx);
   ctx.textBaseline = "top";
   if (fill) ctx.fillStyle = fill;
   const top = glyphOffset(out.lineHeight);
   for (let y = 0; y < out.rows; y++) {
     const row = out.chars[y];
     const crow = out.colors?.[y];
+    const rowTop = top + y * out.lineHeight;
+    const line = row.join("");
+    if (fill && fitsGrid(ctx, line)) {
+      ctx.fillText(line, 0, rowTop);
+      continue;
+    }
     for (let x = 0; x < out.cols; x++) {
       if (row[x] === " ") continue;
       if (!fill && crow) ctx.fillStyle = crow[x];
-      ctx.fillText(row[x], x * GLYPH_W, top + y * out.lineHeight);
+      ctx.fillText(row[x], x * GLYPH_W, rowTop);
     }
   }
 }

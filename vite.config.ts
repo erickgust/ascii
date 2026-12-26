@@ -43,7 +43,10 @@ export default defineConfig({
             headless: true,
             screenshotFailures: false,
             provider: playwright(),
-            instances: [{ browser: "chromium" }],
+            instances: [
+              { browser: "chromium" },
+              { browser: "firefox", include: ["**/frameWorker.browser.test.tsx"] },
+            ],
           },
         },
       },
