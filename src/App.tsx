@@ -140,8 +140,10 @@ export default function App() {
       (cont.clientWidth * 0.9) / cv.width,
       (cont.clientHeight * 0.82) / cv.height,
     );
-    cv.style.width = `${(cv.width * fit * settingsRef.current.zoom) / 100}px`;
+    const scale = (fit * settingsRef.current.zoom) / 100;
+    cv.style.width = `${cv.width * scale}px`;
     cv.style.height = "auto";
+    cv.style.imageRendering = scale * window.devicePixelRatio < 1 ? "auto" : "pixelated";
   }, []);
 
   const render = useCallback((): AsciiResult | null => {

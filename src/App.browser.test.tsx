@@ -135,6 +135,16 @@ test("a picture is drawn on the preview", async () => {
   expect(new Set(canvasPixels(canvas)).size).toBeGreaterThan(20);
 });
 
+test("the preview is smoothed only while it is shown below full size", async () => {
+  await load(await picture());
+  const canvas = document.querySelector("canvas")!;
+  expect(canvas.getBoundingClientRect().width).toBeLessThan(canvas.width);
+  expect(getComputedStyle(canvas).imageRendering).toBe("auto");
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => canvas.getBoundingClientRect().width).toBeGreaterThan(canvas.width);
+  expect(getComputedStyle(canvas).imageRendering).toBe("pixelated");
+});
+
 test("text export has one line per row", async () => {
   await load(await picture());
   const file = await exported("Export Text");

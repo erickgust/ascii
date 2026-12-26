@@ -108,7 +108,7 @@ export function PreviewStage({
         <canvas
           ref={canvasRef}
           aria-label="ASCII preview"
-          className="block bg-transparent shadow-[0_0_0_1px_rgb(255_255_255/0.2)] [image-rendering:pixelated]"
+          className="block bg-transparent shadow-[0_0_0_1px_rgb(255_255_255/0.2)]"
         />
         {ready && (
           <div className="pointer-events-none absolute inset-0 z-[2]">
