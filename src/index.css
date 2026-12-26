@@ -51,8 +51,10 @@ body,
   background: rgb(255 255 255 / 0.18);
   border: 2px solid var(--color-scroll);
 }
-::-webkit-scrollbar-thumb:hover {
-  background: rgb(170 205 255 / 0.32);
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(170 205 255 / 0.32);
+  }
 }
 
 input[type="color"] {

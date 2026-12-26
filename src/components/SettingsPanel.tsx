@@ -3,7 +3,16 @@ import type { DitherMode } from "../engine/dither";
 import type { ToneMode } from "../engine/tone";
 import type { CharsetName, Method } from "../engine/types";
 import type { ColorMode, Settings } from "../settings";
-import { ColorRow, type Option, Section, SelectRow, SliderRow, ToggleRow } from "./controls";
+import {
+  ColorRow,
+  controlSurface,
+  Icon,
+  type Option,
+  Section,
+  SelectRow,
+  SliderRow,
+  ToggleRow,
+} from "./controls";
 
 const METHODS: Option<Method>[] = [
   { value: "shape", label: "SHAPE · vectors" },
@@ -58,7 +67,7 @@ function ExportButton({
       type="button"
       onClick={onClick}
       disabled={!ready}
-      className="flex w-full cursor-pointer items-center justify-between border border-ink bg-ink p-[13px] text-[11px] font-medium tracking-[0.1em] text-bg uppercase disabled:cursor-not-allowed disabled:border-white/18 disabled:bg-white/6 disabled:text-muted-6"
+      className="flex w-full cursor-pointer items-center justify-between border border-ink bg-ink p-[13px] text-[11px] font-medium tracking-[0.1em] text-bg uppercase disabled:cursor-not-allowed disabled:border-white/22 disabled:bg-white/6 disabled:text-muted-6"
     >
       <span>{label}</span>
       <span className={`text-[10px] ${ready ? "text-[rgb(34_36_230/0.5)]" : "text-muted-8"}`}>
@@ -106,7 +115,7 @@ export function SettingsPanel({
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <aside className="w-[340px] shrink-0 overflow-y-auto border-l border-hairline bg-panel">
+    <aside className="w-[340px] shrink-0 overflow-y-auto overscroll-contain border-l border-hairline bg-panel">
       <div className="sticky top-0 z-[2] flex items-center justify-between border-b border-hairline bg-panel px-5 pt-[17px] pb-[15px]">
         <span className="text-[12.5px] font-bold tracking-[0.05em] text-ink">Settings</span>
         <button
@@ -287,11 +296,12 @@ export function SettingsPanel({
           type="button"
           onClick={onCopy}
           disabled={!ready}
-          className={`mt-2 w-full cursor-pointer border border-white/18 bg-white/6 p-2.5 text-[10.5px] tracking-[0.12em] uppercase disabled:cursor-not-allowed ${
+          className={`mt-2 flex w-full cursor-pointer items-center justify-center gap-2 ${controlSurface} p-2.5 text-[10.5px] tracking-[0.12em] uppercase disabled:cursor-not-allowed ${
             !ready ? "text-muted-6" : copied ? "text-accent" : "text-muted-1"
           }`}
         >
-          {copied ? "Copied ✓" : "Copy to Clipboard"}
+          {copied ? "Copied" : "Copy to Clipboard"}
+          {copied && <Icon name="check" />}
         </button>
 
         {progress && (
@@ -301,7 +311,7 @@ export function SettingsPanel({
               <span>{pct}%</span>
             </div>
             <Progress.Track className="h-[3px] bg-white/15">
-              <Progress.Indicator className="h-full bg-progress" />
+              <Progress.Indicator className="h-full bg-progress forced-colors:bg-[CanvasText]" />
             </Progress.Track>
             <div className="mt-1.5 text-[9.5px] tracking-[0.06em] text-muted-5">
               frame {progress.done} / {progress.total} · {Number(progress.fps.toFixed(1))} fps
@@ -309,7 +319,7 @@ export function SettingsPanel({
             <button
               type="button"
               onClick={onCancelExport}
-              className="mt-2.5 w-full cursor-pointer border border-white/18 bg-white/6 p-2.5 text-[10.5px] tracking-[0.12em] text-muted-1 uppercase"
+              className={`mt-2.5 w-full cursor-pointer ${controlSurface} p-2.5 text-[10.5px] tracking-[0.12em] text-muted-1 uppercase`}
             >
               Cancel Export
             </button>

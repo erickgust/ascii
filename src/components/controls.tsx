@@ -4,8 +4,24 @@ import { Toggle } from "@base-ui/react/toggle";
 import type { ReactNode } from "react";
 
 const rowLabel = "text-[11px] text-muted-1";
+export const controlSurface = "border border-white/22 bg-white/6";
 const focusRing =
   "focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+const ICONS = {
+  play: "M4 2v8l6-4Z",
+  pause: "M3 2h2v8H3ZM7 2h2v8H7Z",
+  expand: "M3 4.5h6l-3 4Z",
+  check: "M2.53 5.47 4.75 7.69 9.47 2.97l1.06 1.06-5.78 5.78-3.28-3.28Z",
+};
+
+export function Icon({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" className="size-3 shrink-0">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
 
 export function Section({
   title,
@@ -60,10 +76,8 @@ export function SliderRow({
       <Slider.Label className={rowLabel}>{label}</Slider.Label>
       <span className="text-right text-[11px] text-ink-3">{display}</span>
       <Slider.Control className="flex cursor-ew-resize touch-none items-center py-2 select-none">
-        <Slider.Track className="h-[2px] w-full bg-white/22">
-          <Slider.Thumb
-            className={`size-[9px] cursor-ew-resize bg-ink has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent`}
-          />
+        <Slider.Track className="h-[2px] w-full bg-white/22 forced-colors:bg-[CanvasText]">
+          <Slider.Thumb className="size-[9px] cursor-ew-resize border border-transparent bg-ink has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent" />
         </Slider.Track>
       </Slider.Control>
     </Slider.Root>
@@ -93,11 +107,11 @@ export function SelectRow<T extends string>({
       <Select.Root items={options} value={value} onValueChange={(v) => v !== null && onChange(v)}>
         <Select.Label className={rowLabel}>{label}</Select.Label>
         <Select.Trigger
-          className={`relative flex w-full cursor-pointer items-center border border-white/22 bg-white/6 py-[7px] pr-6 pl-2.5 text-left text-[11px] tracking-[0.08em] text-ink-3 ${focusRing}`}
+          className={`relative flex w-full cursor-pointer items-center ${controlSurface} py-[7px] pr-6 pl-2.5 text-left text-[11px] tracking-[0.08em] text-ink-3 ${focusRing}`}
         >
           <Select.Value />
-          <Select.Icon className="pointer-events-none absolute top-1/2 right-[9px] -translate-y-1/2 text-[9px] text-muted-3">
-            ▼
+          <Select.Icon className="pointer-events-none absolute top-1/2 right-[7px] -translate-y-1/2 text-muted-3">
+            <Icon name="expand" />
           </Select.Icon>
         </Select.Trigger>
         <Select.Portal>
@@ -138,7 +152,7 @@ export function ToggleRow({
         aria-label={label}
         pressed={pressed}
         onPressedChange={onChange}
-        className={`cursor-pointer justify-self-start border border-white/22 bg-white/8 px-4 py-1.5 text-[10px] tracking-[0.14em] text-muted-1 uppercase data-pressed:border-ink data-pressed:bg-ink data-pressed:text-bg ${focusRing}`}
+        className={`cursor-pointer justify-self-start ${controlSurface} px-4 py-1.5 text-[10px] tracking-[0.14em] text-muted-1 uppercase data-pressed:border-ink data-pressed:bg-ink data-pressed:text-bg ${focusRing}`}
       >
         {pressed ? "On" : "Off"}
       </Toggle>

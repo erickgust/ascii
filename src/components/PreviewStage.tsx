@@ -57,7 +57,7 @@ function CropHandle({
       }`}
     >
       <span
-        className={`block rounded-[3px] bg-accent shadow-[0_1px_5px_rgb(0_0_0/0.6)] ${
+        className={`block border border-transparent bg-accent shadow-[0_1px_5px_rgb(0_0_0/0.6)] ${
           vertical ? "h-[46px] w-[5px]" : "h-[5px] w-[46px]"
         }`}
       />
@@ -108,7 +108,7 @@ export function PreviewStage({
         <canvas
           ref={canvasRef}
           aria-label="ASCII preview"
-          className="block bg-transparent shadow-[0_0_0_1px_rgb(255_255_255/0.2)]"
+          className="block bg-transparent outline -outline-offset-1 outline-white/10"
         />
         {ready && (
           <div className="pointer-events-none absolute inset-0 z-[2]">

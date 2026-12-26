@@ -13,7 +13,8 @@ import {
 } from "mediabunny";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser/context";
+import type {} from "vite-plus/test/browser-playwright";
+import { cdp, page, userEvent } from "vite-plus/test/browser/context";
 import App from "./App";
 import "./index.css";
 
@@ -263,4 +264,26 @@ test("a video without a picture shows an error", async () => {
   await upload(await soundOnly());
   await expect.element(page.getByRole("alert")).toMatchTextContent("Could not open sound.webm");
   await expect.element(page.getByRole("status")).toHaveTextContent("STANDBY");
+});
+
+test("sliders and export progress stay visible in forced colors", async () => {
+  const forcedColors = (value: "active" | "none") =>
+    cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value }] });
+  await load(await clip("tagged", 20));
+  await forcedColors("active");
+  try {
+    const thumb = document.querySelector("input[type=range]")!.parentElement!;
+    const { borderTopColor, borderTopWidth, backgroundColor } = getComputedStyle(thumb);
+    expect(borderTopWidth).toBe("1px");
+    expect(borderTopColor).not.toBe(backgroundColor);
+
+    await button("Export MP4").click();
+    await expect.element(page.getByRole("progressbar")).toBeInTheDocument();
+    const indicator = document.querySelector("[role=progressbar] .bg-progress")!;
+    expect(getComputedStyle(indicator).backgroundColor).not.toBe(backgroundColor);
+    await button("Cancel Export").click();
+    await expect.element(button("Export MP4")).toBeEnabled();
+  } finally {
+    await forcedColors("none");
+  }
 });

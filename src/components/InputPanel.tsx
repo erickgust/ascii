@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { STATUS_STYLE, type Status } from "../status";
+import { controlSurface, Icon } from "./controls";
 
 export function InputPanel({
   status,
@@ -89,9 +90,10 @@ export function InputPanel({
                   type="button"
                   onClick={onPlayPause}
                   disabled={exporting}
-                  className="w-full cursor-pointer border border-white/22 bg-white/8 p-[9px] text-[10.5px] tracking-[0.14em] text-ink-3 uppercase disabled:cursor-not-allowed disabled:opacity-50"
+                  className={`flex w-full cursor-pointer items-center justify-center gap-2 ${controlSurface} p-[9px] text-[10.5px] tracking-[0.14em] text-ink-3 uppercase disabled:cursor-not-allowed disabled:opacity-50`}
                 >
-                  {paused ? "▶ Play" : "❚❚ Pause"}
+                  <Icon name={paused ? "play" : "pause"} />
+                  {paused ? "Play" : "Pause"}
                 </button>
               </div>
             )}
