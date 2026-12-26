@@ -6,6 +6,7 @@ import type { ColorMode, Settings } from "../settings";
 import {
   ColorRow,
   controlSurface,
+  focusRing,
   Icon,
   type Option,
   Section,
@@ -55,11 +56,13 @@ function ExportButton({
   label,
   extension,
   ready,
+  primary = false,
   onClick,
 }: {
   label: string;
   extension: string;
   ready: boolean;
+  primary?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -67,13 +70,17 @@ function ExportButton({
       type="button"
       onClick={onClick}
       disabled={!ready}
-      className="flex w-full cursor-pointer items-center justify-between border border-ink bg-ink p-[13px] text-[11px] font-medium tracking-[0.1em] text-bg uppercase disabled:cursor-not-allowed disabled:border-white/22 disabled:bg-white/6 disabled:text-muted-6"
+      className={`flex w-full cursor-pointer items-center justify-between ${
+        primary ? `border border-ink bg-ink text-bg ${focusRing}` : `${controlSurface} text-ink-3`
+      } p-[13px] text-xs font-medium tracking-[0.1em] uppercase disabled:cursor-not-allowed disabled:border-white/22 disabled:bg-white/6 disabled:text-muted-6`}
     >
       <span>{label}</span>
-      <span className="text-[10px]">{extension}</span>
+      <span>{extension}</span>
     </button>
   );
 }
+
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 export function SettingsPanel({
   settings: s,
@@ -115,22 +122,22 @@ export function SettingsPanel({
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <aside className="w-[340px] shrink-0 scroll-pt-32 overflow-y-auto overscroll-contain border-l border-hairline bg-panel max-[900px]:w-full max-[900px]:overflow-visible">
+    <aside className="w-[340px] shrink-0 scroll-pt-40 overflow-y-auto overscroll-contain border-l border-hairline bg-panel max-[900px]:w-full max-[900px]:overflow-visible">
       <div className="sticky top-0 z-[2] border-b border-hairline bg-panel px-5 pt-[17px] pb-[15px]">
         <div className="flex items-center justify-between">
-          <span className="text-[12.5px] font-bold tracking-[0.05em] text-ink">Settings</span>
+          <span className="text-sm font-bold tracking-[0.05em] text-ink">Settings</span>
           <button
             type="button"
             onClick={(e) => {
               if (e.detail < 2) (onUndoReset ?? onReset)();
             }}
-            className="cursor-pointer text-[10.5px] tracking-[0.12em] text-muted-1 uppercase"
+            className={`${controlSurface} cursor-pointer px-2.5 py-1 text-xs tracking-[0.12em] text-muted-1 uppercase`}
           >
             {onUndoReset ? "Undo Reset" : "Reset Settings"}
           </button>
         </div>
         {notice && (
-          <p role="alert" className="mt-2.5 text-[10px] leading-[1.6] tracking-[0.05em] text-amber">
+          <p role="alert" className="mt-2.5 text-xs leading-[1.6] tracking-[0.05em] text-amber">
             {notice}
           </p>
         )}
@@ -246,7 +253,9 @@ export function SettingsPanel({
           onChange={(colorMode) => set({ colorMode })}
           className="py-[7px]"
         />
-        <ColorRow label="Foreground" value={s.fgColor} onChange={(fgColor) => set({ fgColor })} />
+        {s.colorMode === "mono" && (
+          <ColorRow label="Foreground" value={s.fgColor} onChange={(fgColor) => set({ fgColor })} />
+        )}
         <ColorRow label="Background" value={s.bgColor} onChange={(bgColor) => set({ bgColor })} />
         {s.colorMode !== "original" && (
           <ToggleRow label="Fade" pressed={s.fade} onChange={(fade) => set({ fade })} />
@@ -271,6 +280,7 @@ export function SettingsPanel({
             label={isVideo ? "Export ZIP" : "Export Text"}
             extension={isVideo ? ".zip" : ".txt"}
             ready={canExport}
+            primary
             onClick={onExport}
           />
           {isVideo && (
@@ -305,7 +315,7 @@ export function SettingsPanel({
           type="button"
           onClick={onCopy}
           disabled={!ready}
-          className={`mt-2 flex w-full cursor-pointer items-center justify-center gap-2 ${controlSurface} p-2.5 text-[10.5px] tracking-[0.12em] uppercase disabled:cursor-not-allowed ${
+          className={`mt-2 flex w-full cursor-pointer items-center justify-center gap-2 ${controlSurface} p-2.5 text-xs tracking-[0.12em] uppercase disabled:cursor-not-allowed ${
             !ready ? "text-muted-6" : copied ? "text-accent" : "text-muted-1"
           }`}
         >
@@ -314,28 +324,35 @@ export function SettingsPanel({
         </button>
 
         {progress && (
-          <Progress.Root value={pct} className="mt-3.5">
-            <div className="mb-1.5 flex justify-between text-[10px] tracking-[0.08em] text-muted-1">
-              <Progress.Label>RENDERING FRAMES</Progress.Label>
-              <span>{pct}%</span>
-            </div>
-            <Progress.Track className="h-[3px] bg-white/15">
-              <Progress.Indicator className="h-full bg-progress forced-colors:bg-[CanvasText]" />
-            </Progress.Track>
-            <div className="mt-1.5 text-[9.5px] tracking-[0.06em] text-muted-1">
-              frame {progress.done} / {progress.total} · {Number(progress.fps.toFixed(1))} fps
-            </div>
+          <div className="mt-3.5">
+            <Progress.Root
+              ref={focusOnMount}
+              tabIndex={-1}
+              value={pct}
+              className={`scroll-mb-20 ${focusRing}`}
+            >
+              <div className="mb-1.5 flex justify-between text-xs tracking-[0.08em] text-muted-1">
+                <Progress.Label>RENDERING FRAMES</Progress.Label>
+                <span>{pct}%</span>
+              </div>
+              <Progress.Track className="h-[3px] bg-white/15">
+                <Progress.Indicator className="h-full bg-progress forced-colors:bg-[CanvasText]" />
+              </Progress.Track>
+              <div className="mt-1.5 text-xs tracking-[0.06em] text-muted-1">
+                frame {progress.done} / {progress.total} · {Number(progress.fps.toFixed(1))} fps
+              </div>
+            </Progress.Root>
             <button
               type="button"
               onClick={onCancelExport}
-              className={`mt-2.5 w-full cursor-pointer ${controlSurface} p-2.5 text-[10.5px] tracking-[0.12em] text-muted-1 uppercase`}
+              className={`mt-2.5 w-full cursor-pointer ${controlSurface} p-2.5 text-xs tracking-[0.12em] text-muted-1 uppercase`}
             >
               Cancel Export
             </button>
-          </Progress.Root>
+          </div>
         )}
 
-        <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-1">
+        <p className="mt-3.5 text-xs leading-[1.7] tracking-[0.05em] text-muted-1">
           {isVideo
             ? "ZIP exports one .txt per frame, up to 600 frames: longer clips use a lower frame rate. With Fade on, each .txt also lists the fade levels. MP4 exports the whole clip as a silent video. PNG, HTML and SVG save the frame in the preview. HTML keeps the text selectable, and SVG stays sharp at any size."
             : "Text exports the ASCII grid as a single .txt file. PNG saves it as an image with its colors. HTML keeps both the colors and selectable text. SVG stays sharp at any size."}

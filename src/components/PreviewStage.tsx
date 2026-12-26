@@ -1,5 +1,6 @@
 import type { PointerEvent, RefObject } from "react";
 import { STATUS_STYLE, type Status } from "../status";
+import { controlSurface } from "./controls";
 
 export type CropSide = "top" | "bottom" | "left" | "right";
 
@@ -12,7 +13,10 @@ export interface Crop {
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
 
-const toolbarButton = "cursor-pointer text-[11px] tracking-[0.1em] uppercase";
+const MIN_ZOOM = 25;
+const MAX_ZOOM = 400;
+
+const toolbarButton = `${controlSurface} cursor-pointer px-2.5 py-1 text-xs tracking-[0.1em] text-ink-4 uppercase aria-disabled:cursor-not-allowed aria-disabled:opacity-50`;
 
 function CropHandle({
   side,
@@ -82,15 +86,15 @@ export function PreviewStage({
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[3] flex items-center gap-[9px] px-[18px] py-[13px]">
         <span className="size-[7px]" style={{ background: STATUS_STYLE[status].color }} />
-        <span className="text-[11px] tracking-[0.16em] text-ink-2">ASCII</span>
-        <span className="text-[10px] tracking-[0.1em] text-ink-4">[{gridLabel}]</span>
+        <span className="text-xs tracking-[0.16em] text-ink-2">ASCII</span>
+        <span className="text-xs tracking-[0.1em] text-ink-4">[{gridLabel}]</span>
       </div>
 
       <div ref={stageRef} className="relative inline-block text-[0px] leading-none">
         <canvas
           ref={canvasRef}
           aria-label="ASCII preview"
-          className="block bg-transparent outline -outline-offset-1 outline-white/10"
+          className={`${ready ? "block" : "hidden"} bg-transparent outline -outline-offset-1 outline-white/10`}
         />
         {ready && (
           <div className="pointer-events-none absolute inset-0 z-[2]">
@@ -127,48 +131,44 @@ export function PreviewStage({
       </div>
 
       {status === "standby" && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[7px]">
-          <div className="text-[13px] tracking-[0.1em] text-ink-2">Awaiting input</div>
-          <div className="text-[11px] tracking-[0.06em] text-ink-4">
-            Drop a file or select a source
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[7px] px-4 text-center">
+          <div className="text-sm tracking-[0.1em] text-ink-2">Awaiting input</div>
+          <div className="text-xs tracking-[0.06em] text-ink-4">
+            Drop a file here or browse in the Input panel
           </div>
         </div>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-wrap items-center justify-end gap-3.5 px-[18px] py-3">
+      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-wrap items-center justify-end gap-2.5 px-[18px] py-3">
         {cropActive && (
-          <>
-            <button type="button" onClick={onResetCrop} className={`${toolbarButton} text-accent`}>
-              Reset Crop
-            </button>
-            <span aria-hidden="true" className="text-white/22">
-              |
-            </span>
-          </>
+          <button type="button" onClick={onResetCrop} className={toolbarButton}>
+            Reset Crop
+          </button>
         )}
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={() => onZoom(Math.max(25, zoom - 25))}
-          className="cursor-pointer px-1 py-0.5 text-[15px] leading-none text-ink-4"
-        >
-          −
-        </button>
-        <span className="min-w-[42px] text-center text-[11px] tracking-[0.06em] text-ink-2">
-          {zoom}%
-        </span>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          onClick={() => onZoom(Math.min(400, zoom + 25))}
-          className="cursor-pointer px-1 py-0.5 text-[15px] leading-none text-ink-4"
-        >
-          +
-        </button>
-        <span aria-hidden="true" className="text-white/22">
-          |
-        </span>
-        <button type="button" onClick={() => onZoom(100)} className={`${toolbarButton} text-ink-4`}>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            aria-disabled={zoom <= MIN_ZOOM}
+            onClick={() => onZoom(Math.max(MIN_ZOOM, zoom - 25))}
+            className={toolbarButton}
+          >
+            −
+          </button>
+          <span className="min-w-[42px] text-center text-xs tracking-[0.06em] text-ink-2">
+            {zoom}%
+          </span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            aria-disabled={zoom >= MAX_ZOOM}
+            onClick={() => onZoom(Math.min(MAX_ZOOM, zoom + 25))}
+            className={toolbarButton}
+          >
+            +
+          </button>
+        </div>
+        <button type="button" onClick={() => onZoom(100)} className={toolbarButton}>
           Reset Zoom
         </button>
       </div>

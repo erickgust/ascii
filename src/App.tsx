@@ -52,6 +52,7 @@ const NO_MEDIA: Media = { status: "standby", type: null, name: "", meta: "", err
 
 const CROP_KEY = { top: "cropT", bottom: "cropB", left: "cropL", right: "cropR" } as const;
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
+const COPIED = "Copied to clipboard";
 const SEEK_FAILED =
   "The video could not be read during the export. Load the file again, then retry the export.";
 
@@ -65,8 +66,8 @@ function lookOf(s: Settings): Look {
 
 function fmtBytes(b: number): string {
   if (b < 1024) return `${b} B`;
-  if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
-  return `${(b / 1048576).toFixed(1)} MB`;
+  if (b < 1048576) return `${(b / 1024).toFixed(1)}\u00A0KB`;
+  return `${(b / 1048576).toFixed(1)}\u00A0MB`;
 }
 
 function fmtTime(seconds: number): string {
@@ -120,7 +121,7 @@ export default function App() {
   const [paused, setPaused] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const [grid, setGrid] = useState({ cols: 0, rows: 0 });
 
   const settingsRef = useRef(settings);
@@ -132,6 +133,7 @@ export default function App() {
   const centerRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<VideoExport | null>(null);
+  const exportTriggerRef = useRef<Element | null>(null);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
@@ -250,6 +252,25 @@ export default function App() {
     [],
   );
 
+  useEffect(() => {
+    if (!exporting) return;
+    return () => {
+      const trigger = exportTriggerRef.current;
+      if (document.activeElement === document.body && trigger instanceof HTMLElement)
+        trigger.focus({ preventScroll: true });
+    };
+  }, [exporting]);
+
+  const announce = (message: string) => {
+    setAnnouncement(message);
+    setTimeout(() => setAnnouncement((current) => (current === message ? "" : current)), 1400);
+  };
+
+  const save = (blob: Blob, name: string) => {
+    download(blob, name);
+    announce(`Exported ${name}`);
+  };
+
   const loadFile = (file: File) => {
     if (exporting) return;
     setNotice(null);
@@ -286,6 +307,7 @@ export default function App() {
           return;
         }
         sourceRef.current = v;
+        const length = Number.isFinite(v.duration) ? ` · ${fmtTime(v.duration)}` : "";
         const startPaused = matchMedia("(prefers-reduced-motion: reduce)").matches;
         setPaused(startPaused);
         setMedia({
@@ -293,7 +315,7 @@ export default function App() {
           status: "ready",
           type: "video",
           name: file.name,
-          meta: `${v.videoWidth} × ${v.videoHeight} · ${fmtTime(v.duration)} · VIDEO ${fmtBytes(file.size)}`,
+          meta: `${v.videoWidth} × ${v.videoHeight}${length} · VIDEO · ${fmtBytes(file.size)}`,
         });
         if (!startPaused) v.play().catch(() => setPaused(true));
       };
@@ -411,7 +433,8 @@ export default function App() {
         (done) => setProgress({ done, total, fps }),
       );
       const blob = await exportRef.current.finished;
-      if (blob) download(blob, `${baseName(media.name)}_ascii.${format}`);
+      if (blob) save(blob, `${baseName(media.name)}_ascii.${format}`);
+      else announce("Export cancelled");
     } finally {
       exportRef.current = null;
       setProgress(null);
@@ -432,6 +455,7 @@ export default function App() {
     if (media.status !== "ready" || exporting || !file || !(src instanceof HTMLVideoElement))
       return;
     setNotice(null);
+    exportTriggerRef.current = document.activeElement;
     exportVideo(src, file, format, maxFrames).catch(reportExportError);
   };
 
@@ -443,7 +467,7 @@ export default function App() {
     if (media.status !== "ready") return;
     setNotice(null);
     const text = currentText();
-    if (text) download(new Blob([text], { type: "text/plain" }), `${baseName(media.name)}.txt`);
+    if (text) save(new Blob([text], { type: "text/plain" }), `${baseName(media.name)}.txt`);
     else setNotice(NO_OUTPUT);
   };
 
@@ -451,7 +475,7 @@ export default function App() {
     if (media.status !== "ready" || exporting) return;
     setNotice(null);
     exportStill(format, cropOf(settingsRef.current))
-      .then((blob) => download(blob, `${baseName(media.name)}_ascii.${format}`))
+      .then((blob) => save(blob, `${baseName(media.name)}_ascii.${format}`))
       .catch(reportExportError);
   };
 
@@ -465,8 +489,7 @@ export default function App() {
     }
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1400);
+      announce(COPIED);
     } catch {
       setNotice("Could not copy. Allow clipboard access for this site, or use an export instead.");
     }
@@ -530,7 +553,7 @@ export default function App() {
         onUndoReset={undoReset}
         ready={media.status === "ready"}
         isVideo={isVideo}
-        copied={copied}
+        copied={announcement === COPIED}
         progress={progress}
         notice={notice ?? engineError}
         onExport={exportPrimary}
@@ -541,6 +564,9 @@ export default function App() {
         onCancelExport={() => exportRef.current?.cancel()}
         onCopy={copy}
       />
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
     </div>
   );
 }

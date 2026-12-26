@@ -30,7 +30,7 @@ body,
 }
 
 html {
-  scroll-padding-top: --spacing(32);
+  scroll-padding-top: --spacing(40);
 }
 
 ::selection {
@@ -66,10 +66,10 @@ input[type="color"]::-webkit-color-swatch-wrapper {
   padding: 0;
 }
 input[type="color"]::-webkit-color-swatch {
-  border: 1px solid rgb(255 255 255 / 0.35);
+  border: 1px solid rgb(255 255 255 / 0.5);
 }
 input[type="color"]::-moz-color-swatch {
-  border: 1px solid rgb(255 255 255 / 0.35);
+  border: 1px solid rgb(255 255 255 / 0.5);
 }
 
 .blueprint-grid {

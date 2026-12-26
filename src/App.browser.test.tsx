@@ -77,10 +77,14 @@ async function picture(): Promise<File> {
   return new File([blob!], "picture.png", { type: "image/png" });
 }
 
-async function clip(kind: "tagged" | "untagged", seconds = 1): Promise<File> {
+async function clip(
+  kind: "tagged" | "untagged",
+  seconds = 1,
+  format = new WebMOutputFormat(),
+): Promise<File> {
   const canvas = blankCanvas();
   const target = new BufferTarget();
-  const output = new Output({ format: new WebMOutputFormat(), target });
+  const output = new Output({ format, target });
   const source = new CanvasSource(canvas, {
     codec: "vp8",
     quality: QUALITY_HIGH,
@@ -156,32 +160,38 @@ function luminance(rgb: number[]): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function hardToRead(): string[] {
+function contrast(behind: Element, color: string): number {
   const ctx = blankCanvas().getContext("2d", { willReadFrequently: true })!;
   const flatten = (colors: string[]) => {
-    for (const color of colors) {
-      ctx.fillStyle = color;
+    for (const layer of colors) {
+      ctx.fillStyle = layer;
       ctx.fillRect(0, 0, 1, 1);
     }
     return luminance([...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3));
   };
-  const found: string[] = [];
+  const layers: string[] = [];
+  for (let el: Element | null = behind; el; el = el.parentElement)
+    layers.unshift(getComputedStyle(el).backgroundColor);
+  const [dark, light] = [flatten(layers), flatten([...layers, color])].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function textElements(): HTMLElement[] {
+  const found: HTMLElement[] = [];
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
-    const text = texts.currentNode.textContent!.trim();
     const parent = texts.currentNode.parentElement!;
-    if (!text || parent.closest(":disabled, [aria-hidden=true]")) continue;
-    const layers: string[] = [];
-    for (let el: Element | null = parent; el; el = el.parentElement)
-      layers.unshift(getComputedStyle(el).backgroundColor);
-    const background = flatten(layers);
-    const foreground = flatten([...layers, getComputedStyle(parent).color]);
-    const [dark, light] = [background, foreground].sort((a, b) => a - b);
-    const ratio = (light + 0.05) / (dark + 0.05);
-    if (ratio < 4.5) found.push(`${ratio.toFixed(2)} ${text}`);
+    if (texts.currentNode.textContent!.trim() && !parent.closest("[aria-hidden=true]"))
+      found.push(parent);
   }
   return found;
 }
+
+const hardToRead = () =>
+  textElements()
+    .filter((el) => !el.closest(":disabled"))
+    .filter((el) => contrast(el, getComputedStyle(el).color) < 4.5)
+    .map((el) => el.textContent);
 
 function canvasPixels(canvas: HTMLCanvasElement): Uint8ClampedArray {
   const copy = document.createElement("canvas");
@@ -469,4 +479,126 @@ test("a long file name is shown in full", async () => {
   await load(new File([await picture()], name, { type: "image/png" }));
   const { scrollWidth, clientWidth } = page.getByText(name).element();
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+});
+
+test("focus moves to the progress bar and back to the export button", async () => {
+  await load(await clip("tagged", 20));
+  (button("Export MP4").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("progressbar"), { timeout: 3000 }).toHaveFocus();
+  await expect.element(button("Cancel Export")).toBeInViewport({ ratio: 1 });
+  expect(document.querySelector("[role=progressbar] button")).toBeNull();
+  await userEvent.keyboard("{Tab}{Enter}");
+  await expect.element(button("Export MP4"), { timeout: 3000 }).toHaveFocus();
+});
+
+test("finished exports, cancelled exports and copies are announced", async () => {
+  vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  const announced = (text: string) =>
+    expect
+      .poll(() => document.querySelector("[aria-live=polite]")?.textContent, { timeout: 3000 })
+      .toBe(text);
+  await load(await picture());
+  await button("Export PNG").click();
+  await announced("Exported picture_ascii.png");
+  await button("Copy to Clipboard").click();
+  await announced("Copied to clipboard");
+  await expect.element(button("Copied")).toBeInTheDocument();
+  await load(await clip("tagged", 20));
+  await button("Export MP4").click();
+  await button("Cancel Export").click();
+  await announced("Export cancelled");
+});
+
+test("text is at least 12px and follows the browser font size", async () => {
+  await load(await clip("tagged"));
+  const smallest = () =>
+    Math.min(...textElements().map((el) => parseFloat(getComputedStyle(el).fontSize)));
+  expect(smallest()).toBeGreaterThanOrEqual(12);
+  document.documentElement.style.fontSize = "32px";
+  try {
+    expect(smallest()).toBeGreaterThanOrEqual(24);
+  } finally {
+    document.documentElement.style.fontSize = "";
+  }
+});
+
+test("control edges and slider tracks stand out from the panel", async () => {
+  await load(await clip("tagged"));
+  for (const control of document.querySelectorAll("button, [role=combobox]"))
+    expect(
+      contrast(control.parentElement!, getComputedStyle(control).borderTopColor),
+      control.textContent,
+    ).toBeGreaterThanOrEqual(3);
+  for (const input of document.querySelectorAll("input[type=range]")) {
+    const track = input.parentElement!.parentElement!;
+    expect(
+      contrast(track.parentElement!, getComputedStyle(track).backgroundColor),
+    ).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test("the foreground picker shows only in the mode that uses it", async () => {
+  const picker = page.getByText("Foreground");
+  await expect.element(picker).toBeInTheDocument();
+  await page.getByRole("combobox", { name: "Mode" }).click();
+  await page.getByRole("option", { name: "Cyan" }).click();
+  await expect.element(picker, { timeout: 3000 }).not.toBeInTheDocument();
+});
+
+test("the empty preview is hidden until a file is loaded", async () => {
+  const canvas = document.querySelector("canvas")!;
+  expect(canvas.checkVisibility()).toBe(false);
+  await load(await picture());
+  expect(canvas.checkVisibility()).toBe(true);
+});
+
+test("a video with no known duration shows no time", async () => {
+  await load(await clip("tagged", 1, new WebMOutputFormat({ appendOnly: true })));
+  await expect.element(page.getByText(/320 × 160 · VIDEO/), { timeout: 3000 }).toBeInTheDocument();
+});
+
+test("the zoom buttons show their limits and keep the focus", async () => {
+  const zoomOut = button("Zoom out");
+  await expect.element(zoomOut).not.toHaveAttribute("aria-disabled", "true");
+  (zoomOut.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}{Enter}{Enter}");
+  await expect.element(page.getByText("25%")).toBeInTheDocument();
+  await expect.element(zoomOut, { timeout: 3000 }).toHaveAttribute("aria-disabled", "true");
+  await expect.element(zoomOut).toHaveFocus();
+});
+
+test("a new announcement is not cut short by an earlier one", async () => {
+  vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  await load(await picture());
+  await button("Export PNG").click();
+  await expect.element(page.getByText("Exported picture_ascii.png")).toBeInTheDocument();
+  await new Promise((done) => setTimeout(done, 900));
+  await button("Copy to Clipboard").click();
+  await expect.element(button("Copied")).toBeInTheDocument();
+  await new Promise((done) => setTimeout(done, 700));
+  expect(button("Copied").query()).not.toBeNull();
+});
+
+test("the zoom controls stay on one line at 900px", async () => {
+  await page.viewport(900, 700);
+  await load(await clip("tagged", 20));
+  (page.getByRole("slider", { name: "Crop Left" }).element() as HTMLElement).focus();
+  await userEvent.keyboard("{PageUp}");
+  await expect.element(button("Reset Crop")).toBeInTheDocument();
+  const top = (name: string) => button(name).element().getBoundingClientRect().top;
+  expect(top("Zoom in")).toBe(top("Zoom out"));
+});
+
+test("the file size is never split across two lines", async () => {
+  await load(await clip("tagged", 20));
+  const box = page.getByText(/· VIDEO · /).element() as HTMLElement;
+  const details = box.firstChild!;
+  const size = document.createRange();
+  size.setStart(details, details.textContent!.lastIndexOf("· ") + 2);
+  size.setEnd(details, details.textContent!.length);
+  for (let width = 300; width >= 120; width -= 10) {
+    box.style.width = `${width}px`;
+    expect(size.getClientRects(), `${width}px wide`).toHaveLength(1);
+  }
 });
