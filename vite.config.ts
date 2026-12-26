@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
+import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
   fmt: {
@@ -29,6 +30,24 @@ export default defineConfig({
       },
     ],
   },
-  test: { dir: "src" },
+  test: {
+    dir: "src",
+    projects: [
+      { test: { name: "unit", include: ["**/*.test.ts"] } },
+      {
+        test: {
+          name: "browser",
+          include: ["**/*.browser.test.tsx"],
+          browser: {
+            enabled: true,
+            headless: true,
+            screenshotFailures: false,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }],
+          },
+        },
+      },
+    ],
+  },
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
 });

@@ -1,0 +1,216 @@
+import "@fontsource/jetbrains-mono/700.css";
+import { strFromU8, unzipSync } from "fflate";
+import {
+  BlobSource,
+  BufferTarget,
+  CanvasSource,
+  Input,
+  MP4,
+  Output,
+  QUALITY_HIGH,
+  WebMOutputFormat,
+} from "mediabunny";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser/context";
+import App from "./App";
+import "./index.css";
+
+const WIDTH = 320;
+const HEIGHT = 160;
+const CLIP_FPS = 12;
+
+let root: Root;
+let saved: Promise<File>[];
+
+beforeEach(async () => {
+  await page.viewport(1440, 900);
+  saved = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    const { href, download } = this;
+    saved.push(
+      fetch(href)
+        .then((response) => response.blob())
+        .then((blob) => new File([blob], download, { type: blob.type })),
+    );
+  });
+  const host = document.createElement("div");
+  host.id = "root";
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(<App />);
+  await expect.element(page.getByRole("status")).toHaveTextContent("STANDBY");
+});
+
+afterEach(() => {
+  root.unmount();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+function paint(canvas: HTMLCanvasElement, shift: number): void {
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createLinearGradient(0, 0, WIDTH, 0);
+  gradient.addColorStop(0, "black");
+  gradient.addColorStop(1, "white");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = "red";
+  ctx.fillRect(shift * 200, 40, 80, 80);
+}
+
+function blankCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  return canvas;
+}
+
+async function picture(): Promise<File> {
+  const canvas = blankCanvas();
+  paint(canvas, 0.5);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
+  return new File([blob!], "picture.png", { type: "image/png" });
+}
+
+async function clip(kind: "tagged" | "untagged", seconds = 1): Promise<File> {
+  const canvas = blankCanvas();
+  const target = new BufferTarget();
+  const output = new Output({ format: new WebMOutputFormat(), target });
+  const source = new CanvasSource(canvas, {
+    codec: "vp8",
+    quality: QUALITY_HIGH,
+    onEncodedPacket: (_packet, meta) => {
+      if (kind === "untagged" && meta?.decoderConfig) delete meta.decoderConfig.colorSpace;
+    },
+  });
+  output.addVideoTrack(source);
+  await output.start();
+  const frames = seconds * CLIP_FPS;
+  for (let i = 0; i < frames; i++) {
+    paint(canvas, i / frames);
+    await source.add(i / CLIP_FPS, 1 / CLIP_FPS);
+  }
+  await output.finalize();
+  return new File([target.buffer!], "clip.webm", { type: "video/webm" });
+}
+
+const upload = (file: File) =>
+  userEvent.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, file);
+
+async function load(file: File): Promise<void> {
+  await upload(file);
+  await expect.element(page.getByText("[SHAPE 120×36]")).toBeInTheDocument();
+}
+
+async function exported(name: string): Promise<File> {
+  saved = [];
+  await button(name).click();
+  await vi.waitFor(() => expect(saved).toHaveLength(1), 10_000);
+  return saved[0];
+}
+
+const lines = async (file: File) => (await file.text()).trimEnd().split("\n");
+
+const unzipped = async (file: File) =>
+  Object.values(unzipSync(new Uint8Array(await file.arrayBuffer()))).map((data) => strFromU8(data));
+
+const button = (name: string) => page.getByRole("button", { name, exact: false });
+
+function canvasPixels(canvas: HTMLCanvasElement): Uint8ClampedArray {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const ctx = copy.getContext("2d")!;
+  ctx.drawImage(canvas, 0, 0);
+  return ctx.getImageData(0, 0, copy.width, copy.height).data;
+}
+
+test("a picture is drawn on the preview", async () => {
+  await load(await picture());
+  const canvas = document.querySelector("canvas")!;
+  expect([canvas.width, canvas.height]).toEqual([864, 432]);
+  expect(new Set(canvasPixels(canvas)).size).toBeGreaterThan(20);
+});
+
+test("text export has one line per row", async () => {
+  await load(await picture());
+  const file = await exported("Export Text");
+  expect(file.name).toBe("picture.txt");
+  const rows = await lines(file);
+  expect(rows).toHaveLength(36);
+  expect(new Set(rows.join("")).size).toBeGreaterThan(5);
+});
+
+test("still exports share the preview size and text", async () => {
+  await load(await picture());
+  const png = await exported("Export PNG");
+  const { width, height } = await createImageBitmap(png);
+  expect([width, height]).toEqual([864, 432]);
+
+  const html = await exported("Export HTML");
+  expect(html.name).toBe("picture_ascii.html");
+  const art = new DOMParser().parseFromString(await html.text(), "text/html").querySelector("pre");
+  expect(art?.textContent.trimEnd().split("\n")).toHaveLength(36);
+
+  const svg = await exported("Export SVG");
+  expect(svg.type).toBe("image/svg+xml");
+  const drawing = new DOMParser().parseFromString(await svg.text(), "image/svg+xml");
+  expect(drawing.querySelectorAll("text")).toHaveLength(36);
+  expect(drawing.documentElement.getAttribute("width")).toBe("864");
+});
+
+test("ZIP export has one text file per frame", async () => {
+  await load(await clip("tagged"));
+  const seeks = vi.spyOn(HTMLMediaElement.prototype, "currentTime", "set");
+  const frames = await unzipped(await exported("Export ZIP"));
+  expect(frames).toHaveLength(12);
+  for (const frame of frames) expect(frame.trimEnd().split("\n")).toHaveLength(36);
+  expect(new Set(frames).size).toBeGreaterThan(6);
+  expect(seeks).not.toHaveBeenCalled();
+});
+
+test("ZIP export lists fade levels when Fade is on", async () => {
+  await load(await clip("tagged"));
+  await page.getByRole("button", { name: "Fade" }).click();
+  const frames = await unzipped(await exported("Export ZIP"));
+  for (const frame of frames) {
+    const [text, levels] = frame.split("---LEVELS---\n");
+    expect(text.trimEnd().split("\n")).toHaveLength(36);
+    expect(levels.split("\n")).toHaveLength(36);
+    expect(levels).toMatch(/^[0-9a-f\n]+$/);
+  }
+});
+
+test("videos without color tags are exported by seeking", async () => {
+  await load(await clip("untagged"));
+  const seeks = vi.spyOn(HTMLMediaElement.prototype, "currentTime", "set");
+  const frames = await unzipped(await exported("Export ZIP"));
+  expect(seeks.mock.calls.length).toBeGreaterThanOrEqual(12);
+  expect(frames).toHaveLength(12);
+  expect(new Set(frames).size).toBeGreaterThan(6);
+});
+
+test("MP4 export keeps the length and the preview size", async () => {
+  await load(await clip("tagged"));
+  const input = new Input({
+    source: new BlobSource(await exported("Export MP4")),
+    formats: [MP4],
+  });
+  const track = await input.getPrimaryVideoTrack();
+  expect(await input.computeDuration()).toBeCloseTo(1);
+  expect(await track?.getDisplayWidth()).toBe(864);
+  expect(await track?.getDisplayHeight()).toBe(432);
+  input.dispose();
+});
+
+test("a cancelled export saves nothing", async () => {
+  await load(await clip("tagged", 20));
+  await button("Export MP4").click();
+  await button("Cancel Export").click();
+  await expect.element(button("Cancel Export")).not.toBeInTheDocument();
+  expect(saved).toHaveLength(0);
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+});

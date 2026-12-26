@@ -10,14 +10,18 @@ ASCII art generator. React + TypeScript + Tailwind CSS on [Vite+](https://vitepl
 | `bun run build`   | Type-check and build for production            |
 | `bun run preview` | Serve the production build                     |
 | `bun run check`   | Format check, lint and type-check (`vp check`) |
-| `bun run test`    | Run the unit tests once                        |
+| `bun run test`    | Run the unit and browser tests once            |
 | `bun run fmt`     | Format everything (Oxfmt)                      |
 | `bun run lint`    | Lint (Oxlint)                                  |
+
+## Browser tests
+
+`src/*.browser.test.tsx` run in headless Chromium. Install it once with `bunx playwright install --only-shell chromium`.
 
 ## Git hooks
 
 Managed by [lefthook](https://lefthook.dev), installed on `bun install`.
 
 - **pre-commit**: `vp check --fix` on staged files, fixes re-staged
-- **pre-push**: `vp check` and the unit tests on the whole project
+- **pre-push**: `vp check` and all tests on the whole project
 - **commit-msg**: enforces Conventional Commits
