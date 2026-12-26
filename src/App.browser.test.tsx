@@ -602,3 +602,77 @@ test("the file size is never split across two lines", async () => {
     expect(size.getClientRects(), `${width}px wide`).toHaveLength(1);
   }
 });
+
+test("a larger browser font does not shrink the sliders", async () => {
+  const settingsPanel = document.querySelectorAll("aside")[1];
+  const track = page.getByRole("slider", { name: "Brightness" }).element()
+    .parentElement!.parentElement!;
+  const usual = track.getBoundingClientRect().width;
+  document.documentElement.style.fontSize = "24px";
+  try {
+    expect(track.getBoundingClientRect().width).toBeGreaterThanOrEqual(usual);
+    expect(settingsPanel.scrollWidth).toBe(settingsPanel.clientWidth);
+  } finally {
+    document.documentElement.style.fontSize = "";
+  }
+});
+
+test("the largest browser font still fits a phone", async () => {
+  await page.viewport(390, 800);
+  await load(await picture());
+  document.documentElement.style.fontSize = "32px";
+  try {
+    for (const input of document.querySelectorAll("input[type=range]")) {
+      const track = input.parentElement!.parentElement!;
+      expect(track.getBoundingClientRect().width).toBeGreaterThan(100);
+    }
+    expect(document.documentElement.scrollWidth).toBe(390);
+  } finally {
+    document.documentElement.style.fontSize = "";
+  }
+});
+
+test("holding Enter on Cancel does not start the export again", async () => {
+  await load(await clip("tagged", 20));
+  (button("Export MP4").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("progressbar"), { timeout: 3000 }).toHaveFocus();
+  await userEvent.keyboard("{Tab}{Enter}");
+  await expect.element(button("Export MP4"), { timeout: 3000 }).toHaveFocus();
+  await cdp().send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Enter",
+    code: "Enter",
+    text: "\r",
+    windowsVirtualKeyCode: 13,
+    autoRepeat: true,
+  });
+  expect(page.getByRole("progressbar").query()).toBeNull();
+});
+
+test("the export button is in view when it gets the focus back", async () => {
+  await page.viewport(640, 360);
+  await load(await clip("tagged", 20));
+  const zip = button("Export ZIP");
+  (zip.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("progressbar"), { timeout: 3000 }).toHaveFocus();
+  await userEvent.keyboard("{Tab}{Enter}");
+  await expect.element(zip, { timeout: 3000 }).toHaveFocus();
+  await expect.element(zip, { timeout: 3000 }).toBeInViewport({ ratio: 1 });
+  const header = document.querySelectorAll("aside")[1].firstElementChild!;
+  expect(zip.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    header.getBoundingClientRect().bottom,
+  );
+});
+
+test("a finished export leaves the focus on the control in use", async () => {
+  await load(await clip("tagged", 20));
+  await button("Export MP4").click();
+  await expect.element(page.getByRole("progressbar"), { timeout: 3000 }).toHaveFocus();
+  const gamma = page.getByRole("slider", { name: "Gamma" });
+  (gamma.element() as HTMLElement).focus();
+  await vi.waitFor(() => expect(saved).toHaveLength(1), 10_000);
+  await expect.element(button("Export MP4")).toBeEnabled();
+  await expect.element(gamma).toHaveFocus();
+});

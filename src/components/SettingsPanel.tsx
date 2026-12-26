@@ -69,6 +69,9 @@ function ExportButton({
     <button
       type="button"
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.repeat) e.preventDefault();
+      }}
       disabled={!ready}
       className={`flex w-full cursor-pointer items-center justify-between ${
         primary ? `border border-ink bg-ink text-bg ${focusRing}` : `${controlSurface} text-ink-3`
@@ -122,7 +125,7 @@ export function SettingsPanel({
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <aside className="w-[340px] shrink-0 scroll-pt-40 overflow-y-auto overscroll-contain border-l border-hairline bg-panel max-[900px]:w-full max-[900px]:overflow-visible">
+    <aside className="w-85 shrink-0 scroll-pt-40 overflow-y-auto overscroll-contain border-l border-hairline bg-panel max-[56.25rem]:w-full max-[56.25rem]:overflow-visible">
       <div className="sticky top-0 z-[2] border-b border-hairline bg-panel px-5 pt-[17px] pb-[15px]">
         <div className="flex items-center justify-between">
           <span className="text-sm font-bold tracking-[0.05em] text-ink">Settings</span>

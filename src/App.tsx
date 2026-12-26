@@ -256,8 +256,9 @@ export default function App() {
     if (!exporting) return;
     return () => {
       const trigger = exportTriggerRef.current;
-      if (document.activeElement === document.body && trigger instanceof HTMLElement)
-        trigger.focus({ preventScroll: true });
+      if (document.activeElement !== document.body || !(trigger instanceof HTMLElement)) return;
+      trigger.focus({ preventScroll: true });
+      if (trigger.matches(":focus-visible")) trigger.scrollIntoView({ block: "nearest" });
     };
   }, [exporting]);
 
@@ -518,7 +519,7 @@ export default function App() {
   return (
     <div
       {...drop}
-      className="flex h-screen w-full overflow-hidden bg-bg font-mono text-ink max-[900px]:h-auto max-[900px]:flex-col max-[900px]:overflow-visible"
+      className="flex h-screen w-full overflow-hidden bg-bg font-mono text-ink max-[56.25rem]:h-auto max-[56.25rem]:flex-col max-[56.25rem]:overflow-visible"
     >
       <InputPanel
         status={media.status}

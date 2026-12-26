@@ -41,7 +41,7 @@ export function InputPanel({
   const st = STATUS_STYLE[status];
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-r border-hairline bg-panel max-[900px]:w-full">
+    <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-r border-hairline bg-panel max-[56.25rem]:w-full">
       <input
         ref={fileRef}
         type="file"

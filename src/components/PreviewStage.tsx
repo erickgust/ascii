@@ -40,7 +40,7 @@ function CropHandle({
       aria-hidden="true"
       onPointerDown={(e) => onDragStart(side, e)}
       style={position}
-      className={`pointer-events-auto absolute flex touch-none items-center justify-center max-[900px]:hidden ${
+      className={`pointer-events-auto absolute flex touch-none items-center justify-center max-[56.25rem]:hidden ${
         vertical ? "w-5 cursor-ew-resize" : "h-5 cursor-ns-resize"
       }`}
     >
@@ -82,7 +82,7 @@ export function PreviewStage({
   return (
     <main
       ref={centerRef}
-      className="blueprint-grid relative flex flex-1 items-center justify-center overflow-hidden max-[900px]:h-[60svh] max-[900px]:min-h-96 max-[900px]:flex-none"
+      className="blueprint-grid relative flex flex-1 items-center justify-center overflow-hidden max-[56.25rem]:h-[60svh] max-[56.25rem]:min-h-96 max-[56.25rem]:flex-none"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[3] flex items-center gap-[9px] px-[18px] py-[13px]">
         <span className="size-[7px]" style={{ background: STATUS_STYLE[status].color }} />
@@ -139,7 +139,7 @@ export function PreviewStage({
         </div>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-wrap items-center justify-end gap-2.5 px-[18px] py-3">
+      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-wrap items-center justify-end gap-2.5 bg-bg px-[18px] py-3">
         {cropActive && (
           <button type="button" onClick={onResetCrop} className={toolbarButton}>
             Reset Crop

@@ -3,7 +3,8 @@ import { Slider } from "@base-ui/react/slider";
 import { Toggle } from "@base-ui/react/toggle";
 import { type ReactNode, type TouchEvent, useRef } from "react";
 
-const rowLabel = "text-xs text-muted-1";
+const row = "flex flex-wrap items-center gap-2.5";
+const rowLabel = "w-24 text-xs text-muted-1";
 export const focusRing =
   "focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent";
 export const controlSurface = `border border-white/50 bg-white/6 ${focusRing}`;
@@ -76,16 +77,16 @@ export function SliderRow({
       thumbAlignment="edge"
       onValueChange={(v) => onChange(v as number)}
       onTouchStartCapture={stopBaseUiTouchTracking}
-      className={`grid grid-cols-[6rem_2.5rem_1fr] items-center gap-2.5 ${className}`}
+      className={`${row} ${className}`}
     >
       <Slider.Label className={rowLabel}>{label}</Slider.Label>
-      <span className="text-right text-xs text-ink-3">{display}</span>
+      <span className="w-10 text-right text-xs text-ink-3">{display}</span>
       <Slider.Control
         onPointerDownCapture={() => {
           valueAtPress.current = value;
         }}
         onPointerCancel={() => onChange(valueAtPress.current)}
-        className="flex cursor-ew-resize touch-pan-y items-center py-2 select-none"
+        className="flex flex-1 basis-20 cursor-ew-resize touch-pan-y items-center py-2 select-none"
       >
         <Slider.Track className="h-[2px] w-full bg-white/50 forced-colors:bg-[CanvasText]">
           <Slider.Thumb className="size-[9px] cursor-ew-resize border border-transparent bg-ink has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent" />
@@ -114,11 +115,11 @@ export function SelectRow<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={`grid grid-cols-[6rem_1fr] items-center gap-2.5 ${className}`}>
+    <div className={`${row} ${className}`}>
       <Select.Root items={options} value={value} onValueChange={(v) => v !== null && onChange(v)}>
         <Select.Label className={rowLabel}>{label}</Select.Label>
         <Select.Trigger
-          className={`relative flex w-full cursor-pointer items-center ${controlSurface} py-[7px] pr-6 pl-2.5 text-left text-xs tracking-[0.08em] text-ink-3`}
+          className={`relative flex flex-1 basis-32 cursor-pointer items-center ${controlSurface} py-[7px] pr-6 pl-2.5 text-left text-xs tracking-[0.08em] text-ink-3`}
         >
           <Select.Value />
           <Select.Icon className="pointer-events-none absolute top-1/2 right-[7px] -translate-y-1/2 text-muted-1">
@@ -160,13 +161,13 @@ export function ToggleRow({
   onChange: (pressed: boolean) => void;
 }) {
   return (
-    <div className="grid grid-cols-[6rem_1fr] items-center gap-2.5 pt-2.5 pb-[3px]">
+    <div className={`${row} pt-2.5 pb-[3px]`}>
       <span className={rowLabel}>{label}</span>
       <Toggle
         aria-label={label}
         pressed={pressed}
         onPressedChange={onChange}
-        className={`cursor-pointer justify-self-start ${controlSurface} px-4 py-1.5 text-xs tracking-[0.14em] text-muted-1 uppercase data-pressed:border-ink data-pressed:bg-ink data-pressed:text-bg`}
+        className={`cursor-pointer ${controlSurface} px-4 py-1.5 text-xs tracking-[0.14em] text-muted-1 uppercase data-pressed:border-ink data-pressed:bg-ink data-pressed:text-bg`}
       >
         {pressed ? "On" : "Off"}
       </Toggle>
@@ -184,7 +185,7 @@ export function ColorRow({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="grid grid-cols-[6rem_1fr] items-center gap-2.5 py-[7px]">
+    <label className={`${row} py-[7px]`}>
       <span className={rowLabel}>{label}</span>
       <span className="flex items-center gap-[9px]">
         <input
