@@ -224,3 +224,14 @@ test("a cancelled export saves nothing", async () => {
   expect(saved).toHaveLength(0);
   await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 });
+
+test("a paused video keeps its position after an export that seeks", async () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play");
+  await load(await clip("untagged"));
+  await button("Pause").click();
+  const video = play.mock.contexts[0] as HTMLVideoElement;
+  video.currentTime = 0.25;
+  await exported("Export ZIP");
+  await expect.poll(() => video.currentTime).toBe(0.25);
+  expect(video.paused).toBe(true);
+});

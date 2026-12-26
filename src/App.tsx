@@ -388,6 +388,7 @@ export default function App() {
     };
     const wasPaused = paused;
     v.pause();
+    const resumeAt = v.currentTime;
     setPaused(true);
     setProgress({ done: 0, total, fps });
     try {
@@ -401,6 +402,10 @@ export default function App() {
     } finally {
       exportRef.current = null;
       setProgress(null);
+      if (v.currentTime !== resumeAt) {
+        v.addEventListener("seeked", render, { once: true });
+        v.currentTime = resumeAt;
+      }
       if (!wasPaused) {
         void v.play();
         setPaused(false);
