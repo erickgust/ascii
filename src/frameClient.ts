@@ -13,7 +13,9 @@ import {
 const worker = new Worker(new URL("./frameWorker.ts", import.meta.url), { type: "module" });
 
 const crashed = new Promise<never>((_, reject) => {
-  worker.addEventListener("error", (e) => reject(new Error(e.message || "The worker failed.")));
+  worker.addEventListener("error", () =>
+    reject(new Error("The converter stopped working. Reload the page and try again.")),
+  );
 });
 
 type OnUpdate = (reply: FrameReply, port: MessagePort) => void;

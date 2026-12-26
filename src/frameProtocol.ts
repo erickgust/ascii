@@ -45,4 +45,5 @@ export type VideoControl =
 export const NO_OUTPUT =
   "The ASCII output isn't ready yet. Try again, or switch Method to Lightness.";
 
-export const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
+export const messageOf = (e: unknown) =>
+  e instanceof Error ? e.message : "Something went wrong. Reload the page and try again.";

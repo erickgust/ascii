@@ -1,4 +1,4 @@
-import type { KeyboardEvent, PointerEvent, RefObject } from "react";
+import type { PointerEvent, RefObject } from "react";
 import { STATUS_STYLE, type Status } from "../status";
 
 export type CropSide = "top" | "bottom" | "left" | "right";
@@ -10,13 +10,6 @@ export interface Crop {
   right: number;
 }
 
-const NUDGE: Record<CropSide, Partial<Record<string, number>>> = {
-  top: { ArrowDown: 0.01, ArrowUp: -0.01 },
-  bottom: { ArrowUp: 0.01, ArrowDown: -0.01 },
-  left: { ArrowRight: 0.01, ArrowLeft: -0.01 },
-  right: { ArrowLeft: 0.01, ArrowRight: -0.01 },
-};
-
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
 
 const toolbarButton = "cursor-pointer text-[11px] tracking-[0.1em] uppercase";
@@ -25,12 +18,10 @@ function CropHandle({
   side,
   crop,
   onDragStart,
-  onNudge,
 }: {
   side: CropSide;
   crop: Crop;
   onDragStart: (side: CropSide, e: PointerEvent) => void;
-  onNudge: (side: CropSide, delta: number) => void;
 }) {
   const vertical = side === "left" || side === "right";
   const position = {
@@ -41,18 +32,11 @@ function CropHandle({
   }[side];
 
   return (
-    <button
-      type="button"
-      aria-label={`Crop ${side}`}
+    <div
+      aria-hidden="true"
       onPointerDown={(e) => onDragStart(side, e)}
-      onKeyDown={(e: KeyboardEvent) => {
-        const delta = NUDGE[side][e.key];
-        if (delta === undefined) return;
-        e.preventDefault();
-        onNudge(side, delta);
-      }}
       style={position}
-      className={`pointer-events-auto absolute flex touch-none items-center justify-center focus-visible:outline-1 focus-visible:outline-accent ${
+      className={`pointer-events-auto absolute flex touch-none items-center justify-center max-[900px]:hidden ${
         vertical ? "w-5 cursor-ew-resize" : "h-5 cursor-ns-resize"
       }`}
     >
@@ -61,7 +45,7 @@ function CropHandle({
           vertical ? "h-[46px] w-[5px]" : "h-[5px] w-[46px]"
         }`}
       />
-    </button>
+    </div>
   );
 }
 
@@ -74,7 +58,6 @@ export function PreviewStage({
   crop,
   zoom,
   onCropStart,
-  onCropNudge,
   onResetCrop,
   onZoom,
 }: {
@@ -86,7 +69,6 @@ export function PreviewStage({
   crop: Crop;
   zoom: number;
   onCropStart: (side: CropSide, e: PointerEvent) => void;
-  onCropNudge: (side: CropSide, delta: number) => void;
   onResetCrop: () => void;
   onZoom: (zoom: number) => void;
 }) {
@@ -96,12 +78,12 @@ export function PreviewStage({
   return (
     <main
       ref={centerRef}
-      className="blueprint-grid relative flex flex-1 items-center justify-center overflow-hidden"
+      className="blueprint-grid relative flex flex-1 items-center justify-center overflow-hidden max-[900px]:h-[60svh] max-[900px]:min-h-96 max-[900px]:flex-none"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[3] flex items-center gap-[9px] px-[18px] py-[13px]">
         <span className="size-[7px]" style={{ background: STATUS_STYLE[status].color }} />
         <span className="text-[11px] tracking-[0.16em] text-ink-2">ASCII</span>
-        <span className="text-[10px] tracking-[0.1em] text-muted-5">[{gridLabel}]</span>
+        <span className="text-[10px] tracking-[0.1em] text-ink-4">[{gridLabel}]</span>
       </div>
 
       <div ref={stageRef} className="relative inline-block text-[0px] leading-none">
@@ -138,13 +120,7 @@ export function PreviewStage({
               }}
             />
             {(["top", "bottom", "left", "right"] as const).map((side) => (
-              <CropHandle
-                key={side}
-                side={side}
-                crop={crop}
-                onDragStart={onCropStart}
-                onNudge={onCropNudge}
-              />
+              <CropHandle key={side} side={side} crop={crop} onDragStart={onCropStart} />
             ))}
           </div>
         )}
@@ -152,27 +128,29 @@ export function PreviewStage({
 
       {status === "standby" && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[7px]">
-          <div className="text-[13px] tracking-[0.1em] text-muted-4">Awaiting input</div>
-          <div className="text-[11px] tracking-[0.06em] text-muted-7">
+          <div className="text-[13px] tracking-[0.1em] text-ink-2">Awaiting input</div>
+          <div className="text-[11px] tracking-[0.06em] text-ink-4">
             Drop a file or select a source
           </div>
         </div>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 z-[3] flex items-center justify-end gap-3.5 px-[18px] py-3">
+      <div className="absolute inset-x-0 bottom-0 z-[3] flex flex-wrap items-center justify-end gap-3.5 px-[18px] py-3">
         {cropActive && (
           <>
             <button type="button" onClick={onResetCrop} className={`${toolbarButton} text-accent`}>
               Reset Crop
             </button>
-            <span className="text-white/22">|</span>
+            <span aria-hidden="true" className="text-white/22">
+              |
+            </span>
           </>
         )}
         <button
           type="button"
           aria-label="Zoom out"
           onClick={() => onZoom(Math.max(25, zoom - 25))}
-          className="cursor-pointer px-1 py-0.5 text-[15px] leading-none text-muted-2"
+          className="cursor-pointer px-1 py-0.5 text-[15px] leading-none text-ink-4"
         >
           −
         </button>
@@ -183,17 +161,15 @@ export function PreviewStage({
           type="button"
           aria-label="Zoom in"
           onClick={() => onZoom(Math.min(400, zoom + 25))}
-          className="cursor-pointer px-1 py-0.5 text-[15px] leading-none text-muted-2"
+          className="cursor-pointer px-1 py-0.5 text-[15px] leading-none text-ink-4"
         >
           +
         </button>
-        <span className="text-white/22">|</span>
-        <button
-          type="button"
-          onClick={() => onZoom(100)}
-          className={`${toolbarButton} text-muted-2`}
-        >
-          Reset
+        <span aria-hidden="true" className="text-white/22">
+          |
+        </span>
+        <button type="button" onClick={() => onZoom(100)} className={`${toolbarButton} text-ink-4`}>
+          Reset Zoom
         </button>
       </div>
     </main>

@@ -70,9 +70,7 @@ function ExportButton({
       className="flex w-full cursor-pointer items-center justify-between border border-ink bg-ink p-[13px] text-[11px] font-medium tracking-[0.1em] text-bg uppercase disabled:cursor-not-allowed disabled:border-white/22 disabled:bg-white/6 disabled:text-muted-6"
     >
       <span>{label}</span>
-      <span className={`text-[10px] ${ready ? "text-[rgb(34_36_230/0.5)]" : "text-muted-8"}`}>
-        {extension}
-      </span>
+      <span className="text-[10px]">{extension}</span>
     </button>
   );
 }
@@ -81,6 +79,7 @@ export function SettingsPanel({
   settings: s,
   set,
   onReset,
+  onUndoReset,
   ready,
   isVideo,
   copied,
@@ -97,6 +96,7 @@ export function SettingsPanel({
   settings: Settings;
   set: (patch: Partial<Settings>) => void;
   onReset: () => void;
+  onUndoReset: (() => void) | null;
   ready: boolean;
   isVideo: boolean;
   copied: boolean;
@@ -115,16 +115,25 @@ export function SettingsPanel({
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <aside className="w-[340px] shrink-0 overflow-y-auto overscroll-contain border-l border-hairline bg-panel">
-      <div className="sticky top-0 z-[2] flex items-center justify-between border-b border-hairline bg-panel px-5 pt-[17px] pb-[15px]">
-        <span className="text-[12.5px] font-bold tracking-[0.05em] text-ink">Settings</span>
-        <button
-          type="button"
-          onClick={onReset}
-          className="cursor-pointer text-[10.5px] tracking-[0.12em] text-muted-3 uppercase"
-        >
-          Reset
-        </button>
+    <aside className="w-[340px] shrink-0 scroll-pt-32 overflow-y-auto overscroll-contain border-l border-hairline bg-panel max-[900px]:w-full max-[900px]:overflow-visible">
+      <div className="sticky top-0 z-[2] border-b border-hairline bg-panel px-5 pt-[17px] pb-[15px]">
+        <div className="flex items-center justify-between">
+          <span className="text-[12.5px] font-bold tracking-[0.05em] text-ink">Settings</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              if (e.detail < 2) (onUndoReset ?? onReset)();
+            }}
+            className="cursor-pointer text-[10.5px] tracking-[0.12em] text-muted-1 uppercase"
+          >
+            {onUndoReset ? "Undo Reset" : "Reset Settings"}
+          </button>
+        </div>
+        {notice && (
+          <p role="alert" className="mt-2.5 text-[10px] leading-[1.6] tracking-[0.05em] text-amber">
+            {notice}
+          </p>
+        )}
       </div>
 
       <Section title="ASCII">
@@ -313,7 +322,7 @@ export function SettingsPanel({
             <Progress.Track className="h-[3px] bg-white/15">
               <Progress.Indicator className="h-full bg-progress forced-colors:bg-[CanvasText]" />
             </Progress.Track>
-            <div className="mt-1.5 text-[9.5px] tracking-[0.06em] text-muted-5">
+            <div className="mt-1.5 text-[9.5px] tracking-[0.06em] text-muted-1">
               frame {progress.done} / {progress.total} · {Number(progress.fps.toFixed(1))} fps
             </div>
             <button
@@ -326,12 +335,7 @@ export function SettingsPanel({
           </Progress.Root>
         )}
 
-        {notice && (
-          <p role="alert" className="mt-3.5 text-[10px] leading-[1.6] tracking-[0.05em] text-amber">
-            {notice}
-          </p>
-        )}
-        <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-6">
+        <p className="mt-3.5 text-[9.5px] leading-[1.7] tracking-[0.05em] text-muted-1">
           {isVideo
             ? "ZIP exports one .txt per frame, up to 600 frames: longer clips use a lower frame rate. With Fade on, each .txt also lists the fade levels. MP4 exports the whole clip as a silent video. PNG, HTML and SVG save the frame in the preview. HTML keeps the text selectable, and SVG stays sharp at any size."
             : "Text exports the ASCII grid as a single .txt file. PNG saves it as an image with its colors. HTML keeps both the colors and selectable text. SVG stays sharp at any size."}

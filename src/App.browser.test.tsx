@@ -132,6 +132,57 @@ const unzipped = async (file: File) =>
 
 const button = (name: string) => page.getByRole("button", { name, exact: false });
 
+const emulate = (name: string, value: string) =>
+  cdp().send("Emulation.setEmulatedMedia", { features: [{ name, value }] });
+
+async function swipeUp(x: number, y: number): Promise<void> {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", distance?: number) =>
+    cdp().send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints:
+        distance === undefined ? [] : [{ x: frame.left + x, y: frame.top + y - distance }],
+    });
+  await touch("touchStart", 0);
+  for (let distance = 20; distance <= 160; distance += 20) await touch("touchMove", distance);
+  await touch("touchEnd");
+}
+
+function luminance(rgb: number[]): number {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function hardToRead(): string[] {
+  const ctx = blankCanvas().getContext("2d", { willReadFrequently: true })!;
+  const flatten = (colors: string[]) => {
+    for (const color of colors) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    return luminance([...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3));
+  };
+  const found: string[] = [];
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const text = texts.currentNode.textContent!.trim();
+    const parent = texts.currentNode.parentElement!;
+    if (!text || parent.closest(":disabled, [aria-hidden=true]")) continue;
+    const layers: string[] = [];
+    for (let el: Element | null = parent; el; el = el.parentElement)
+      layers.unshift(getComputedStyle(el).backgroundColor);
+    const background = flatten(layers);
+    const foreground = flatten([...layers, getComputedStyle(parent).color]);
+    const [dark, light] = [background, foreground].sort((a, b) => a - b);
+    const ratio = (light + 0.05) / (dark + 0.05);
+    if (ratio < 4.5) found.push(`${ratio.toFixed(2)} ${text}`);
+  }
+  return found;
+}
+
 function canvasPixels(canvas: HTMLCanvasElement): Uint8ClampedArray {
   const copy = document.createElement("canvas");
   copy.width = canvas.width;
@@ -263,14 +314,13 @@ test("buttons that cannot work during an export are disabled", async () => {
 test("a video without a picture shows an error", async () => {
   await upload(await soundOnly());
   await expect.element(page.getByRole("alert")).toMatchTextContent("Could not open sound.webm");
+  await expect.element(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
   await expect.element(page.getByRole("status")).toHaveTextContent("STANDBY");
 });
 
 test("sliders and export progress stay visible in forced colors", async () => {
-  const forcedColors = (value: "active" | "none") =>
-    cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value }] });
   await load(await clip("tagged", 20));
-  await forcedColors("active");
+  await emulate("forced-colors", "active");
   try {
     const thumb = document.querySelector("input[type=range]")!.parentElement!;
     const { borderTopColor, borderTopWidth, backgroundColor } = getComputedStyle(thumb);
@@ -284,6 +334,139 @@ test("sliders and export progress stay visible in forced colors", async () => {
     await button("Cancel Export").click();
     await expect.element(button("Export MP4")).toBeEnabled();
   } finally {
-    await forcedColors("none");
+    await emulate("forced-colors", "none");
   }
+});
+
+test("text is readable before and after a file is loaded", async () => {
+  expect(hardToRead()).toEqual([]);
+  await load(await clip("tagged", 20));
+  expect(hardToRead()).toEqual([]);
+  await button("Export MP4").click();
+  await expect.element(page.getByRole("progressbar")).toBeInTheDocument();
+  expect(hardToRead()).toEqual([]);
+  await button("Cancel Export").click();
+  await expect.element(button("Export MP4")).toBeEnabled();
+});
+
+test("every control can be reached in a 320px wide window", async () => {
+  await page.viewport(320, 640);
+  await load(await picture());
+  const controls = document.querySelectorAll("button, [role=combobox], input:not([type=file])");
+  for (const control of controls) {
+    const { left, right } = control.getBoundingClientRect();
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(320);
+  }
+  window.scrollTo(0, document.documentElement.scrollHeight);
+  await expect.element(button("Copy to Clipboard")).toBeInViewport({ ratio: 1 });
+});
+
+test("a failed copy says what to do and stays in view", async () => {
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new DOMException("denied"));
+  await load(await picture());
+  await button("Copy to Clipboard").click();
+  await expect.element(page.getByRole("alert")).toMatchTextContent("Allow clipboard access");
+  document.querySelectorAll("aside")[1].scrollTo(0, 0);
+  await expect.element(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+});
+
+test("a copy without clipboard support says what to do", async () => {
+  vi.spyOn(navigator, "clipboard", "get").mockReturnValue(undefined as never);
+  await load(await picture());
+  await button("Copy to Clipboard").click();
+  await expect
+    .element(page.getByRole("alert"), { timeout: 3000 })
+    .toMatchTextContent("Could not copy");
+});
+
+test("the chosen option has a check mark", async () => {
+  await page.getByRole("combobox", { name: "Mode" }).click();
+  const option = (name: string) => page.getByRole("option", { name }).element();
+  expect(option("Blueprint Ink").querySelector("svg")).not.toBeNull();
+  expect(option("Original").querySelector("svg")).toBeNull();
+});
+
+test("the crop sliders crop the output", async () => {
+  await load(await picture());
+  await userEvent.click(page.getByRole("slider", { name: "Crop Left" }), { force: true });
+  await userEvent.keyboard("{Home}{ArrowRight>10/}");
+  await expect.element(page.getByText("[SHAPE 108×36]")).toBeInTheDocument();
+});
+
+test("dragging a crop handle crops the output", async () => {
+  await load(await picture());
+  const canvas = page.elementLocator(document.querySelector("canvas")!);
+  const { width, height } = canvas.element().getBoundingClientRect();
+  await userEvent.dragAndDrop(canvas, canvas, {
+    force: true,
+    sourcePosition: { x: 1, y: height / 2 },
+    targetPosition: { x: width / 4, y: height / 2 },
+  });
+  await expect.element(page.getByText("[SHAPE 90×36]"), { timeout: 3000 }).toBeInTheDocument();
+});
+
+test("swiping over a slider scrolls the page and keeps the value", async () => {
+  await page.viewport(320, 640);
+  const slider = page.getByRole("slider", { name: "Brightness" });
+  slider.element().scrollIntoView({ block: "center" });
+  const before = window.scrollY;
+  const { left, top } = slider.element().getBoundingClientRect();
+  await swipeUp(left + 40, top + 4);
+  await expect.poll(() => window.scrollY, { timeout: 3000 }).toBeGreaterThan(before);
+  await expect.element(slider).toHaveAttribute("aria-valuenow", "0");
+});
+
+test("swiping over the edge of the preview does not crop it", async () => {
+  await page.viewport(320, 640);
+  await load(await picture());
+  const canvas = document.querySelector("canvas")!;
+  canvas.scrollIntoView({ block: "center" });
+  const before = window.scrollY;
+  const { left, bottom } = canvas.getBoundingClientRect();
+  await swipeUp(left + 40, bottom - 3);
+  await expect.poll(() => window.scrollY, { timeout: 3000 }).toBeGreaterThan(before);
+  await expect.element(page.getByText("[SHAPE 120×36]")).toBeInTheDocument();
+});
+
+test("resetting the settings can be undone", async () => {
+  await button("Invert").click();
+  await button("Zoom in").click();
+  await button("Reset Settings").click();
+  await expect.element(button("Invert")).toHaveAttribute("aria-pressed", "false");
+  await button("Undo Reset").click();
+  await expect.element(button("Invert")).toHaveAttribute("aria-pressed", "true");
+  await expect.element(page.getByText("125%")).toBeInTheDocument();
+  await expect.element(button("Reset Settings")).toBeInTheDocument();
+});
+
+test("a double click on reset still resets", async () => {
+  await button("Invert").click();
+  await button("Reset Settings").dblClick();
+  await expect.element(button("Undo Reset")).toBeInTheDocument();
+  expect(button("Invert").element().getAttribute("aria-pressed")).toBe("false");
+});
+
+test("a change after a reset takes the undo away", async () => {
+  await button("Invert").click();
+  await button("Reset Settings").click();
+  await button("Fade").click();
+  await expect.element(button("Undo Reset")).not.toBeInTheDocument();
+});
+
+test("a video starts paused when reduced motion is requested", async () => {
+  await emulate("prefers-reduced-motion", "reduce");
+  try {
+    await load(await clip("tagged"));
+    await expect.element(button("Play")).toBeInTheDocument();
+  } finally {
+    await emulate("prefers-reduced-motion", "no-preference");
+  }
+});
+
+test("a long file name is shown in full", async () => {
+  const name = `${"long-name-".repeat(12)}.png`;
+  await load(new File([await picture()], name, { type: "image/png" }));
+  const { scrollWidth, clientWidth } = page.getByText(name).element();
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 });

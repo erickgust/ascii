@@ -18,7 +18,7 @@ test("always plans at least one frame", () => {
 });
 
 test.each([Infinity, NaN, 0])("rejects duration %s", (duration) => {
-  expect(() => planExport(duration, 12)).toThrow("no known duration");
+  expect(() => planExport(duration, 12)).toThrow(/no known duration.*Convert it to MP4/);
 });
 
 test("seeks just past the frame boundary", () => {

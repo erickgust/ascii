@@ -16,6 +16,9 @@ import {
   type VideoJob,
 } from "./frameProtocol";
 
+const FONT_FAILED =
+  "The ASCII font failed to load, so Shape mode cannot render. Switch Method to Lightness or reload the page.";
+
 const engine = new AsciiEngine();
 const preview = new OffscreenCanvas(1, 1);
 let source: ImageBitmap | null = null;
@@ -23,9 +26,14 @@ let last: { frame: AsciiResult; look: Look } | null = null;
 let ready: Promise<void> | undefined;
 
 async function prepare(): Promise<void> {
-  const face = new FontFace("JetBrains Mono", `url(${fontUrl})`, { weight: "700" });
-  (self as unknown as FontFaceSource).fonts.add(await face.load());
-  engine.build();
+  try {
+    const face = new FontFace("JetBrains Mono", `url(${fontUrl})`, { weight: "700" });
+    (self as unknown as FontFaceSource).fonts.add(await face.load());
+    engine.build();
+  } catch (e) {
+    console.error(e);
+    throw new Error(FONT_FAILED);
+  }
 }
 
 function setSource(next: ImageBitmap | null): void {

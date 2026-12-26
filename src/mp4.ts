@@ -29,7 +29,8 @@ export async function openMp4(canvas: OffscreenCanvas): Promise<Mp4Writer> {
     addFrame: (timestamp, duration) => source.add(timestamp, duration),
     finish: async () => {
       await output.finalize();
-      if (!target.buffer) throw new Error("The MP4 file could not be written.");
+      if (!target.buffer)
+        throw new Error("The MP4 file could not be written. Try again, or lower the Resolution.");
       return new Blob([target.buffer], { type: "video/mp4" });
     },
     cancel: () => output.cancel(),

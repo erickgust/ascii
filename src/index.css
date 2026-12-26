@@ -14,13 +14,7 @@
   --color-phosphor: #3dff7a;
   --color-progress: #bfe3ff;
   --color-muted-1: #9fbbdc;
-  --color-muted-2: #8fb0d6;
-  --color-muted-3: #7d9cc0;
-  --color-muted-4: #6f93bd;
-  --color-muted-5: #5b82ad;
   --color-muted-6: #4f73a0;
-  --color-muted-7: #42648c;
-  --color-muted-8: #3f5f86;
   --color-hairline: rgb(255 255 255 / 0.13);
   --color-divider: rgb(255 255 255 / 0.1);
   --color-crop-mask: rgb(14 14 42 / 0.66);
@@ -33,6 +27,10 @@ body,
 #root {
   height: 100%;
   background: var(--color-bg);
+}
+
+html {
+  scroll-padding-top: --spacing(32);
 }
 
 ::selection {

@@ -45,12 +45,15 @@ interface Media {
   type: "image" | "video" | null;
   name: string;
   meta: string;
+  error: string | null;
 }
+
+const NO_MEDIA: Media = { status: "standby", type: null, name: "", meta: "", error: null };
 
 const CROP_KEY = { top: "cropT", bottom: "cropB", left: "cropL", right: "cropR" } as const;
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" } as const;
-const FONT_FAILED =
-  "The ASCII font failed to load, so Shape mode cannot render. Switch Method to Lightness or reload the page.";
+const SEEK_FAILED =
+  "The video could not be read during the export. Load the file again, then retry the export.";
 
 function cropOf(s: Settings): Crop {
   return { top: s.cropT, bottom: s.cropB, left: s.cropL, right: s.cropR };
@@ -90,7 +93,7 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       cleanup();
-      reject(new Error("The video stopped responding while exporting."));
+      reject(new Error(SEEK_FAILED));
     }, 10000);
     const cleanup = () => {
       clearTimeout(timer);
@@ -103,7 +106,7 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
     };
     const onError = () => {
       cleanup();
-      reject(new Error("video seek failed"));
+      reject(new Error(SEEK_FAILED));
     };
     v.addEventListener("seeked", onSeeked);
     v.addEventListener("error", onError);
@@ -113,7 +116,7 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
 
 export default function App() {
   const [settings, dispatch] = useReducer(settingsReducer, DEFAULTS);
-  const [media, setMedia] = useState<Media>({ status: "standby", type: null, name: "", meta: "" });
+  const [media, setMedia] = useState(NO_MEDIA);
   const [paused, setPaused] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
@@ -132,6 +135,7 @@ export default function App() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
+  const [beforeReset, setBeforeReset] = useState<Settings | null>(null);
   const set = (patch: Partial<Settings>) => dispatch({ type: "set", patch });
   const exporting = progress !== null;
   const isVideo = media.type === "video";
@@ -230,7 +234,7 @@ export default function App() {
       .then(render)
       .catch((e) => {
         console.error(e);
-        setEngineError(FONT_FAILED);
+        setEngineError(messageOf(e));
       });
   }, [render]);
 
@@ -259,12 +263,14 @@ export default function App() {
     urlRef.current = url;
     setSource(null).catch(console.error);
     fileRef.current = file;
-    setMedia({ status: "loading", type: null, name: file.name, meta: "decoding…" });
+    setMedia({ ...NO_MEDIA, status: "loading" });
 
     const fail = () => {
       if (urlRef.current !== url) return;
-      setMedia((m) => ({ ...m, status: "standby", meta: "decode failed" }));
-      setNotice(`Could not open ${file.name}. Use an image or video your browser can play.`);
+      setMedia({
+        ...NO_MEDIA,
+        error: `Could not open ${file.name}. Use an image or video your browser can play.`,
+      });
     };
 
     if (file.type.startsWith("video")) {
@@ -280,14 +286,16 @@ export default function App() {
           return;
         }
         sourceRef.current = v;
-        setPaused(false);
+        const startPaused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        setPaused(startPaused);
         setMedia({
+          ...NO_MEDIA,
           status: "ready",
           type: "video",
           name: file.name,
           meta: `${v.videoWidth} × ${v.videoHeight} · ${fmtTime(v.duration)} · VIDEO ${fmtBytes(file.size)}`,
         });
-        v.play().catch(() => setPaused(true));
+        if (!startPaused) v.play().catch(() => setPaused(true));
       };
       v.onerror = fail;
       v.src = url;
@@ -303,6 +311,7 @@ export default function App() {
         }
         sourceRef.current = img;
         setMedia({
+          ...NO_MEDIA,
           status: "ready",
           type: "image",
           name: file.name,
@@ -446,7 +455,7 @@ export default function App() {
       .catch(reportExportError);
   };
 
-  const copy = () => {
+  const copy = async () => {
     if (media.status !== "ready") return;
     setNotice(null);
     const text = currentText();
@@ -454,14 +463,20 @@ export default function App() {
       setNotice(NO_OUTPUT);
       return;
     }
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1400);
-      })
-      .catch(() => setNotice("Clipboard access was denied."));
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    } catch {
+      setNotice("Could not copy. Allow clipboard access for this site, or use an export instead.");
+    }
   };
+
+  const resetSettings = () => {
+    setBeforeReset(settings);
+    dispatch({ type: "reset" });
+  };
+  const undoReset = beforeReset && settings === DEFAULTS ? () => set(beforeReset) : null;
 
   const crop = cropOf(settings);
   const cropCols = Math.max(
@@ -478,17 +493,23 @@ export default function App() {
       : "CANVAS2D";
 
   return (
-    <div {...drop} className="flex h-screen w-full overflow-hidden bg-bg font-mono text-ink">
+    <div
+      {...drop}
+      className="flex h-screen w-full overflow-hidden bg-bg font-mono text-ink max-[900px]:h-auto max-[900px]:flex-col max-[900px]:overflow-visible"
+    >
       <InputPanel
         status={media.status}
         fileName={media.name}
         fileMeta={media.meta}
+        error={media.error}
+        crop={crop}
         isVideo={isVideo}
         paused={paused}
         exporting={exporting}
         dragOver={dragOver}
         onFile={loadFile}
         onPlayPause={playPause}
+        onCrop={setCrop}
       />
       <PreviewStage
         status={media.status}
@@ -499,14 +520,14 @@ export default function App() {
         crop={crop}
         zoom={settings.zoom}
         onCropStart={startCrop}
-        onCropNudge={(side, delta) => setCrop(side, crop[side] + delta)}
         onResetCrop={() => set({ cropT: 0, cropB: 0, cropL: 0, cropR: 0 })}
         onZoom={(zoom) => set({ zoom })}
       />
       <SettingsPanel
         settings={settings}
         set={set}
-        onReset={() => dispatch({ type: "reset" })}
+        onReset={resetSettings}
+        onUndoReset={undoReset}
         ready={media.status === "ready"}
         isVideo={isVideo}
         copied={copied}

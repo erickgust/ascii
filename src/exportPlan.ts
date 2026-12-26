@@ -6,7 +6,9 @@ export function planExport(
   maxFrames = MAX_EXPORT_FRAMES,
 ): { fps: number; total: number } {
   if (!Number.isFinite(duration) || duration <= 0)
-    throw new Error("This video has no known duration, so it cannot be exported.");
+    throw new Error(
+      "This video has no known duration, so only single frames can be exported. Convert it to MP4 to export the whole clip.",
+    );
   const fps = Math.min(requestedFps, maxFrames / duration);
   const total = Math.min(Math.max(1, Math.ceil(duration * fps)), maxFrames);
   return { fps, total };

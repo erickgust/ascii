@@ -1,7 +1,7 @@
 import { Select } from "@base-ui/react/select";
 import { Slider } from "@base-ui/react/slider";
 import { Toggle } from "@base-ui/react/toggle";
-import type { ReactNode } from "react";
+import { type ReactNode, type TouchEvent, useRef } from "react";
 
 const rowLabel = "text-[11px] text-muted-1";
 export const controlSurface = "border border-white/22 bg-white/6";
@@ -35,7 +35,7 @@ export function Section({
   return (
     <section className={last ? "px-5 pt-4 pb-[26px]" : "border-b border-divider px-5 py-4"}>
       <h2
-        className={`text-[10px] tracking-[0.18em] text-muted-4 uppercase ${last ? "mb-3" : "mb-1.5"}`}
+        className={`text-[10px] tracking-[0.18em] text-muted-1 uppercase ${last ? "mb-3" : "mb-1.5"}`}
       >
         {title}
       </h2>
@@ -43,6 +43,8 @@ export function Section({
     </section>
   );
 }
+
+const stopBaseUiTouchTracking = (e: TouchEvent) => e.stopPropagation();
 
 export function SliderRow({
   label,
@@ -63,6 +65,8 @@ export function SliderRow({
   onChange: (value: number) => void;
   className?: string;
 }) {
+  const valueAtPress = useRef(value);
+
   return (
     <Slider.Root
       value={value}
@@ -71,11 +75,18 @@ export function SliderRow({
       step={step}
       thumbAlignment="edge"
       onValueChange={(v) => onChange(v as number)}
+      onTouchStartCapture={stopBaseUiTouchTracking}
       className={`grid grid-cols-[90px_38px_1fr] items-center gap-2.5 ${className}`}
     >
       <Slider.Label className={rowLabel}>{label}</Slider.Label>
       <span className="text-right text-[11px] text-ink-3">{display}</span>
-      <Slider.Control className="flex cursor-ew-resize touch-none items-center py-2 select-none">
+      <Slider.Control
+        onPointerDownCapture={() => {
+          valueAtPress.current = value;
+        }}
+        onPointerCancel={() => onChange(valueAtPress.current)}
+        className="flex cursor-ew-resize touch-pan-y items-center py-2 select-none"
+      >
         <Slider.Track className="h-[2px] w-full bg-white/22 forced-colors:bg-[CanvasText]">
           <Slider.Thumb className="size-[9px] cursor-ew-resize border border-transparent bg-ink has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent" />
         </Slider.Track>
@@ -110,7 +121,7 @@ export function SelectRow<T extends string>({
           className={`relative flex w-full cursor-pointer items-center ${controlSurface} py-[7px] pr-6 pl-2.5 text-left text-[11px] tracking-[0.08em] text-ink-3 ${focusRing}`}
         >
           <Select.Value />
-          <Select.Icon className="pointer-events-none absolute top-1/2 right-[7px] -translate-y-1/2 text-muted-3">
+          <Select.Icon className="pointer-events-none absolute top-1/2 right-[7px] -translate-y-1/2 text-muted-1">
             <Icon name="expand" />
           </Select.Icon>
         </Select.Trigger>
@@ -122,9 +133,12 @@ export function SelectRow<T extends string>({
                   <Select.Item
                     key={o.value}
                     value={o.value}
-                    className="cursor-default px-2.5 py-1.5 outline-none select-none data-highlighted:bg-white/10 data-selected:text-accent"
+                    className="flex cursor-default items-center justify-between gap-2.5 px-2.5 py-1.5 outline-none select-none data-highlighted:bg-white/10 data-selected:text-accent"
                   >
                     <Select.ItemText>{o.label}</Select.ItemText>
+                    <Select.ItemIndicator>
+                      <Icon name="check" />
+                    </Select.ItemIndicator>
                   </Select.Item>
                 ))}
               </Select.List>
@@ -179,7 +193,7 @@ export function ColorRow({
           onChange={(e) => onChange(e.currentTarget.value)}
           className={`h-[22px] w-[26px] ${focusRing}`}
         />
-        <span className="text-[11px] tracking-[0.06em] text-muted-2">{value}</span>
+        <span className="text-[11px] tracking-[0.06em] text-muted-1">{value}</span>
       </span>
     </label>
   );
