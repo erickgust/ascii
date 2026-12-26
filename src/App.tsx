@@ -481,6 +481,7 @@ export default function App() {
         fileMeta={media.meta}
         isVideo={isVideo}
         paused={paused}
+        exporting={exporting}
         dragOver={dragOver}
         onFile={loadFile}
         onPlayPause={playPause}

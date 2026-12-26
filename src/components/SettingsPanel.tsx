@@ -102,6 +102,7 @@ export function SettingsPanel({
   onCopy: () => void;
 }) {
   const isShape = s.method === "shape";
+  const canExport = ready && !progress;
   const pct = progress?.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
@@ -251,28 +252,33 @@ export function SettingsPanel({
           <ExportButton
             label={isVideo ? "Export ZIP" : "Export Text"}
             extension={isVideo ? ".zip" : ".txt"}
-            ready={ready}
+            ready={canExport}
             onClick={onExport}
           />
           {isVideo && (
-            <ExportButton label="Export MP4" extension=".mp4" ready={ready} onClick={onExportMp4} />
+            <ExportButton
+              label="Export MP4"
+              extension=".mp4"
+              ready={canExport}
+              onClick={onExportMp4}
+            />
           )}
           <ExportButton
             label={isVideo ? "Export Frame PNG" : "Export PNG"}
             extension=".png"
-            ready={ready}
+            ready={canExport}
             onClick={onExportPng}
           />
           <ExportButton
             label={isVideo ? "Export Frame HTML" : "Export HTML"}
             extension=".html"
-            ready={ready}
+            ready={canExport}
             onClick={onExportHtml}
           />
           <ExportButton
             label={isVideo ? "Export Frame SVG" : "Export SVG"}
             extension=".svg"
-            ready={ready}
+            ready={canExport}
             onClick={onExportSvg}
           />
         </div>

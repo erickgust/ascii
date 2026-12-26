@@ -235,3 +235,14 @@ test("a paused video keeps its position after an export that seeks", async () =>
   await expect.poll(() => video.currentTime).toBe(0.25);
   expect(video.paused).toBe(true);
 });
+
+test("buttons that cannot work during an export are disabled", async () => {
+  await load(await clip("tagged", 20));
+  const blocked = ["Export ZIP", "Export MP4", "Export Frame PNG", "Drop file", "Play"];
+  await button("Export MP4").click();
+  await expect.element(button("Cancel Export")).toBeEnabled();
+  for (const name of blocked) await expect.element(button(name)).toBeDisabled();
+  await expect.element(button("Copy to Clipboard")).toBeEnabled();
+  await button("Cancel Export").click();
+  await expect.element(button("Export MP4")).toBeEnabled();
+});

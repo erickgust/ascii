@@ -7,6 +7,7 @@ export function InputPanel({
   fileMeta,
   isVideo,
   paused,
+  exporting,
   dragOver,
   onFile,
   onPlayPause,
@@ -16,6 +17,7 @@ export function InputPanel({
   fileMeta: string;
   isVideo: boolean;
   paused: boolean;
+  exporting: boolean;
   dragOver: boolean;
   onFile: (file: File) => void;
   onPlayPause: () => void;
@@ -59,7 +61,8 @@ export function InputPanel({
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className={`block w-full cursor-pointer border border-dashed px-4 py-[26px] text-center transition-all duration-[120ms] select-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+          disabled={exporting}
+          className={`block w-full cursor-pointer border border-dashed px-4 py-[26px] text-center transition-all duration-[120ms] select-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 ${
             dragOver ? "border-accent bg-white/10" : "border-white/28 bg-white/5"
           }`}
         >
@@ -85,7 +88,8 @@ export function InputPanel({
                 <button
                   type="button"
                   onClick={onPlayPause}
-                  className="w-full cursor-pointer border border-white/22 bg-white/8 p-[9px] text-[10.5px] tracking-[0.14em] text-ink-3 uppercase"
+                  disabled={exporting}
+                  className="w-full cursor-pointer border border-white/22 bg-white/8 p-[9px] text-[10.5px] tracking-[0.14em] text-ink-3 uppercase disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {paused ? "▶ Play" : "❚❚ Pause"}
                 </button>
