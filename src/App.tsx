@@ -275,6 +275,10 @@ export default function App() {
       v.crossOrigin = "anonymous";
       v.onloadeddata = () => {
         if (urlRef.current !== url) return;
+        if (!v.videoWidth) {
+          fail();
+          return;
+        }
         sourceRef.current = v;
         setPaused(false);
         setMedia({

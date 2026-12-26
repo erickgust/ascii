@@ -1,6 +1,7 @@
 import "@fontsource/jetbrains-mono/700.css";
 import { strFromU8, unzipSync } from "fflate";
 import {
+  AudioBufferSource,
   BlobSource,
   BufferTarget,
   CanvasSource,
@@ -95,6 +96,17 @@ async function clip(kind: "tagged" | "untagged", seconds = 1): Promise<File> {
   }
   await output.finalize();
   return new File([target.buffer!], "clip.webm", { type: "video/webm" });
+}
+
+async function soundOnly(): Promise<File> {
+  const target = new BufferTarget();
+  const output = new Output({ format: new WebMOutputFormat(), target });
+  const source = new AudioBufferSource({ codec: "opus", quality: QUALITY_HIGH });
+  output.addAudioTrack(source);
+  await output.start();
+  await source.add(new AudioBuffer({ length: 48_000, sampleRate: 48_000 }));
+  await output.finalize();
+  return new File([target.buffer!], "sound.webm", { type: "video/webm" });
 }
 
 const upload = (file: File) =>
@@ -245,4 +257,10 @@ test("buttons that cannot work during an export are disabled", async () => {
   await expect.element(button("Copy to Clipboard")).toBeEnabled();
   await button("Cancel Export").click();
   await expect.element(button("Export MP4")).toBeEnabled();
+});
+
+test("a video without a picture shows an error", async () => {
+  await upload(await soundOnly());
+  await expect.element(page.getByRole("alert")).toMatchTextContent("Could not open sound.webm");
+  await expect.element(page.getByRole("status")).toHaveTextContent("STANDBY");
 });
